@@ -12,29 +12,18 @@ import { ACTIONS } from "../schemas/permissionMatrixSchema.js";
 
 await connectDb();
 
-// 1. Seed Locations
 const branches = [
   { name: "HIMAIRA HO", code: "HO", gstin: "07AAACH1234A1Z5", sortOrder: 0 },
-  {
-    name: "HIMAIRA DEHRADUN",
-    code: "DDN",
-    gstin: "05AAECH8506K1ZH",
-    sortOrder: 1,
-  },
+  { name: "HIMAIRA DEHRADUN", code: "DDN", gstin: "05AAECH8506K1ZH", sortOrder: 1 },
   { name: "HIMAIRA FARIDABAD", code: "FBD", sortOrder: 2 },
   { name: "HIMAIRA JALANDHAR", code: "JLD", sortOrder: 3 },
   { name: "HIMAIRA REWARI", code: "RWR", sortOrder: 4 },
 ];
 for (const b of branches) {
-  await Location.updateOne(
-    { name: b.name },
-    { $setOnInsert: b },
-    { upsert: true },
-  );
+  await Location.updateOne({ name: b.name }, { $setOnInsert: b }, { upsert: true });
 }
 const ho = await Location.findOne({ code: "HO" });
 
-// 2. Seed Default Roles (structured module + actions matrix)
 const fullPermissions = ERP_MODULES.map((m) => ({
   module: m.key,
   actions: Object.fromEntries(ACTIONS.map((a) => [a, true])),
@@ -43,13 +32,7 @@ const fullPermissions = ERP_MODULES.map((m) => ({
 const staffPermissions = ERP_MODULES.map((m) => ({
   module: m.key,
   actions: {
-    read: [
-      "billing",
-      "tailoring",
-      "alterations",
-      "gatepass",
-      "returns",
-    ].includes(m.key),
+    read: ["billing", "tailoring", "alterations", "gatepass", "returns"].includes(m.key),
     create: ["billing", "tailoring", "alterations", "returns"].includes(m.key),
     update: false,
     delete: false,
@@ -87,9 +70,8 @@ for (const r of defaultRoles) {
 }
 
 const superadminRole = await Role.findOne({ name: "superadmin" });
-
-// 3. Seed Superadmin User (referencing Role ObjectId)
 const passwordHash = await bcrypt.hash("Admin@123", 10);
+
 await User.updateOne(
   { username: "superadmin" },
   {
@@ -100,7 +82,6 @@ await User.updateOne(
       locations: ho ? [ho._id] : [],
       status: "Active",
     },
-    // Ensures existing string role ("superadmin") gets migrated to Role ObjectId
     $set: {
       role: superadminRole._id,
     },
@@ -108,29 +89,12 @@ await User.updateOne(
   { upsert: true },
 );
 
-// 4. Seed Terms, Expense Heads & Reconciliation Row
-for (const name of [
-  "COAT",
-  "JAWAHAR JACKET",
-  "KURTA",
-  "KURTA PYJAMA",
-  "SUIT 3 PC",
-]) {
-  await Term.updateOne(
-    { kind: "item", name },
-    { $setOnInsert: { kind: "item", name } },
-    { upsert: true },
-  );
+for (const name of ["COAT", "JAWAHAR JACKET", "KURTA", "KURTA PYJAMA", "SUIT 3 PC"]) {
+  await Term.updateOne({ kind: "item", name }, { $setOnInsert: { kind: "item", name } }, { upsert: true });
 }
-
 for (const name of ["Tailor Dispatch", "Packaging", "Freight"]) {
-  await ExpenseHead.updateOne(
-    { name },
-    { $setOnInsert: { name } },
-    { upsert: true },
-  );
+  await ExpenseHead.updateOne({ name }, { $setOnInsert: { name } }, { upsert: true });
 }
-
 await ReconciliationRow.updateOne(
   { invoiceNo: "GIN-1001" },
   {

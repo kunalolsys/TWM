@@ -6,7 +6,6 @@ import { invalidatePermissionCache } from "../utils/permissionResolver.js";
 
 const AVATAR_DIR = path.resolve("uploads/avatars");
 
-// Helper: safely parse FormData JSON arrays & empty ObjectIds
 function normalizeUserPayload(body = {}) {
   const data = { ...body };
 
@@ -21,7 +20,6 @@ function normalizeUserPayload(body = {}) {
     }
   }
 
-  // Mongoose ObjectId rejects empty string ""
   if (
     data.headUserId === "" ||
     data.headUserId === "null" ||
@@ -30,11 +28,9 @@ function normalizeUserPayload(body = {}) {
     data.headUserId = null;
   }
 
-  if (typeof data.email === "string")
-    data.email = data.email.trim().toLowerCase();
+  if (typeof data.email === "string") data.email = data.email.trim().toLowerCase();
   if (typeof data.username === "string") data.username = data.username.trim();
 
-  // Never allow client to overwrite internal hashes directly
   delete data.passwordHash;
   delete data.refreshTokenHash;
 
@@ -54,7 +50,7 @@ export const listUsers = async (_req, res) => {
   const r = await runQueryWithEnvMediator({
     resource: "users",
     action: "list",
-    filter: { isDeleted: { $ne: true } }, // soft-deleted hide
+    filter: { isDeleted: { $ne: true } },
     limit: 200,
     projection: "-passwordHash -refreshTokenHash",
     populate: [
@@ -86,7 +82,6 @@ export const getUser = async (req, res) => {
 export const createUser = async (req, res) => {
   try {
     const { password, ...rawRest } = normalizeUserPayload(req.body);
-
     const doc = {
       ...rawRest,
       passwordHash: await bcrypt.hash(password || "User@123", 10),
@@ -113,10 +108,7 @@ export const createUser = async (req, res) => {
       target: r.target,
     });
   } catch (err) {
-    // Cleanup newly uploaded avatar if DB create fails
-    if (req.savedAvatarUrl) {
-      deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
-    }
+    if (req.savedAvatarUrl) deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
     if (err?.code === 11000) {
       const field = Object.keys(err.keyPattern || {})[0] || "field";
       return res.status(409).json({
@@ -134,7 +126,6 @@ export const createUser = async (req, res) => {
 export const updateUser = async (req, res) => {
   try {
     const { password, ...rest } = normalizeUserPayload(req.body);
-
     if (password && String(password).trim() !== "") {
       rest.passwordHash = await bcrypt.hash(password, 10);
     }
@@ -147,15 +138,11 @@ export const updateUser = async (req, res) => {
     });
 
     if (!existing?.data) {
-      if (req.savedAvatarUrl) {
-        deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
-      }
+      if (req.savedAvatarUrl) deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
       return res.status(404).json({ ok: false, message: "User not found" });
     }
 
-    if (req.savedAvatarUrl) {
-      rest.avatarUrl = req.savedAvatarUrl;
-    }
+    if (req.savedAvatarUrl) rest.avatarUrl = req.savedAvatarUrl;
 
     const r = await runQueryWithEnvMediator({
       resource: "users",
@@ -165,10 +152,8 @@ export const updateUser = async (req, res) => {
       projection: "-passwordHash -refreshTokenHash",
     });
 
-    // Clear cached permissions immediately after role / override update
     invalidatePermissionCache(req.params.id);
 
-    // Delete old avatar only AFTER DB update succeeds
     if (req.savedAvatarUrl && existing.data.avatarUrl) {
       deleteFileIfExists(AVATAR_DIR, existing.data.avatarUrl);
     }
@@ -179,9 +164,7 @@ export const updateUser = async (req, res) => {
 
     res.json({ ok: true, data: safeData, engine: r.engine, target: r.target });
   } catch (err) {
-    if (req.savedAvatarUrl) {
-      deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
-    }
+    if (req.savedAvatarUrl) deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
     if (err?.code === 11000) {
       const field = Object.keys(err.keyPattern || {})[0] || "field";
       return res.status(409).json({
@@ -216,14 +199,13 @@ export const deleteUser = async (req, res) => {
     id: req.params.id,
     doc: {
       isDeleted: true,
-      status: "Blocked", // login bhi immediately block ho jayega
+      status: "Blocked",
       deletedAt: new Date(),
       deletedBy,
-      refreshTokenHash: "", // active session revoke
+      refreshTokenHash: "",
     },
   });
 
-  // Revoke cached permissions immediately
   invalidatePermissionCache(req.params.id);
 
   res.json({

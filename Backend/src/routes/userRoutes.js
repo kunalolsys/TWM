@@ -17,9 +17,7 @@ import {
 
 const router = Router();
 
-// Avatar view or download (?download=true)
 router.get("/avatar/:filename", getUserAvatar);
-
 router.get("/", authorizePermission("users", "read"), listUsers);
 router.get("/:id", authorizePermission("users", "read"), getUser);
 router.post(

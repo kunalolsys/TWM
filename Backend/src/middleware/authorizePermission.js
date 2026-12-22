@@ -3,11 +3,6 @@ import {
   isSuperadminRole,
 } from "../utils/permissionResolver.js";
 
-/**
- * Usage:
- * router.get("/", authorizePermission("users", "read"), listUsers);
- * router.post("/", authorizePermission("users", "create"), createUser);
- */
 export function authorizePermission(moduleName, action) {
   return async (req, res, next) => {
     try {
@@ -19,7 +14,6 @@ export function authorizePermission(moduleName, action) {
         });
       }
 
-      // Superadmin ko har module aur action par full access
       if (isSuperadminRole(req.user.role)) {
         return next();
       }

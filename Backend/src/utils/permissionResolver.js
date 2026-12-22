@@ -1,7 +1,7 @@
 import { Role } from "../models/Role.js";
 import { User } from "../models/User.js";
-import { ERP_MODULES } from "../config/modules.js";
 import { ACTIONS } from "../schemas/permissionMatrixSchema.js";
+import { ERP_MODULES } from "../config/modules.js";
 
 const permCache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -32,7 +32,6 @@ export async function resolveEffectivePermissions(user) {
     return cached.matrix;
   }
 
-  // Fresh user + populated role fetch karein agar needed ho
   const freshUser =
     user.permissionOverrides !== undefined &&
     user.role &&
@@ -47,33 +46,21 @@ export async function resolveEffectivePermissions(user) {
   if (!freshUser) return {};
 
   const roleDoc =
-    freshUser.role &&
-    typeof freshUser.role === "object" &&
-    "name" in freshUser.role
+    freshUser.role && typeof freshUser.role === "object" && "name" in freshUser.role
       ? freshUser.role
-      : await Role.findOne({
-          _id: freshUser.role,
-          isDeleted: { $ne: true },
-        }).lean();
+      : await Role.findOne({ _id: freshUser.role, isDeleted: { $ne: true } }).lean();
 
-  // Superadmin ko full access
   if (isSuperadminRole(roleDoc)) {
     const full = buildAllAllowedMatrix();
-    permCache.set(cacheKey, {
-      matrix: full,
-      expiresAt: Date.now() + CACHE_TTL_MS,
-    });
+    permCache.set(cacheKey, { matrix: full, expiresAt: Date.now() + CACHE_TTL_MS });
     return full;
   }
 
   const matrix = {};
-
-  // 1. Initialize all modules to false
   for (const m of ERP_MODULES) {
     matrix[m.key] = Object.fromEntries(ACTIONS.map((a) => [a, false]));
   }
 
-  // 2. Apply Role permissions
   if (roleDoc && !roleDoc.isDeleted && Array.isArray(roleDoc.permissions)) {
     for (const entry of roleDoc.permissions) {
       const mod = entry.module;
@@ -88,7 +75,6 @@ export async function resolveEffectivePermissions(user) {
     }
   }
 
-  // 3. Apply User-level Overrides (true = allow, false = deny)
   if (Array.isArray(freshUser.permissionOverrides)) {
     for (const entry of freshUser.permissionOverrides) {
       const mod = entry.module;

@@ -29,7 +29,7 @@ export const createRoleSchema = z.object({
 export const updateRoleSchema = createRoleSchema.partial();
 
 export const updateUserOverridesSchema = z.object({
-  role: z.string().trim().min(1).optional(), // Role _id
+  role: z.string().trim().min(1).optional(),
   permissionOverrides: z.array(
     z.object({
       module: z.string().trim().min(1).toLowerCase(),

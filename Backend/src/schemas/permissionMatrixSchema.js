@@ -1,13 +1,6 @@
 import mongoose from "mongoose";
 
-export const ACTIONS = [
-  "read",
-  "create",
-  "update",
-  "delete",
-  "import",
-  "export",
-];
+export const ACTIONS = ["read", "create", "update", "delete", "import", "export"];
 
 export const actionsSchema = new mongoose.Schema(
   {
