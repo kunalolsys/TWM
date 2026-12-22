@@ -10,6 +10,7 @@ import {
   Pencil,
   Trash2,
   Shield,
+  ShieldCheck,
   KeyRound,
   BadgeInfo,
 } from "lucide-react";
@@ -23,23 +24,12 @@ import {
   FormMultiSelect,
 } from "../../components/form/FormKit";
 import { PasswordStrengthMeter } from "../../components/form/PasswordStrengthMeter";
+import { PermissionMatrix } from "../../components/rbac/PermissionMatrix";
 import { downloadBackendFile } from "../../utils/downloadFile";
 import { resolveAssetUrl, shortDate } from "../../utils/formatters";
 
 const TABLE_PREF_KEY = "users";
 const PREF_STORAGE_KEY = `himaira_table_pref_${TABLE_PREF_KEY}`;
-
-const PERMISSION_OPTIONS = [
-  { value: "users:manage", label: "Users Manage" },
-  { value: "billing:create", label: "Billing Create" },
-  { value: "billing:view", label: "Billing View" },
-  { value: "tailoring:manage", label: "Tailoring Manage" },
-  { value: "alterations:manage", label: "Alterations Manage" },
-  { value: "gatepass:manage", label: "Gate Pass Manage" },
-  { value: "returns:scan", label: "Returns Scan" },
-  { value: "reports:view", label: "Reports View" },
-  { value: "masters:manage", label: "Masters Manage" },
-];
 
 const strongPasswordRule = Yup.string().when("$isEdit", {
   is: false,
@@ -67,12 +57,9 @@ const userSchema = Yup.object({
     .nullable(),
   employeeCode: Yup.string().trim().nullable(),
   accountantLevel: Yup.string().trim().nullable(),
-  role: Yup.string()
-    .oneOf(["superadmin", "admin", "report", "staff"])
-    .required("Role is required"),
+  role: Yup.string().required("Role is required"), // Role collection _id
   status: Yup.string().oneOf(["Active", "Blocked"]).required(),
   locations: Yup.array().of(Yup.string()),
-  permissions: Yup.array().of(Yup.string()),
   headUserId: Yup.string().nullable(),
   password: strongPasswordRule,
 });
@@ -102,15 +89,24 @@ function FormSection({ icon: Icon, title, subtitle, children }) {
 
 export function UsersPage() {
   const [users, setUsers] = useState([]);
+  const [rolesList, setRolesList] = useState([]);
   const [locationsList, setLocationsList] = useState([]);
+  const [catalog, setCatalog] = useState({ modules: [], actions: [] });
   const [loading, setLoading] = useState(true);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState("");
 
-  // Table preferences (localStorage + backend /table-prefs/users)
+  // User-wise Override Drawer state
+  const [permDrawerUser, setPermDrawerUser] = useState(null);
+  const [overrideValue, setOverrideValue] = useState([]);
+  const [roleBasePerms, setRoleBasePerms] = useState([]);
+  const [savingPerms, setSavingPerms] = useState(false);
+
+  // Table preferences
   const [columnOrder, setColumnOrder] = useState([]);
   const [columnVisibility, setColumnVisibility] = useState({});
   const [pinned, setPinned] = useState({ userActions: "right" });
@@ -127,70 +123,66 @@ export function UsersPage() {
     }
   }, []);
 
-  const fetchLocations = useCallback(async () => {
+  const fetchMeta = useCallback(async () => {
     try {
-      const r = await apiClient.get("/locations", {
-        skipGlobalLoader: true,
-        silentError: true,
-      });
-      setLocationsList(Array.isArray(r?.data) ? r.data : []);
-    } catch {
-      setLocationsList([]);
-    }
+      const [locRes, roleRes, catRes] = await Promise.all([
+        apiClient.get("/locations", {
+          skipGlobalLoader: true,
+          silentError: true,
+        }),
+        apiClient.get("/roles", { skipGlobalLoader: true, silentError: true }),
+        apiClient.get("/roles/modules", {
+          skipGlobalLoader: true,
+          silentError: true,
+        }),
+      ]);
+      setLocationsList(Array.isArray(locRes?.data) ? locRes.data : []);
+      setRolesList(Array.isArray(roleRes?.data) ? roleRes.data : []);
+      if (catRes?.data) setCatalog(catRes.data);
+    } catch {}
   }, []);
 
   const loadPrefs = useCallback(async () => {
-    // 1. Instant local restore so refresh never flickers
     try {
       const localRaw = localStorage.getItem(PREF_STORAGE_KEY);
       if (localRaw) {
         const local = JSON.parse(localRaw);
         if (Array.isArray(local.columnOrder)) setColumnOrder(local.columnOrder);
         if (local.columnVisibility) setColumnVisibility(local.columnVisibility);
-        if (local.pinnedColumns && typeof local.pinnedColumns === "object") {
-          setPinned(local.pinnedColumns);
-        }
+        if (local.pinnedColumns) setPinned(local.pinnedColumns);
       }
     } catch {}
-
-    // 2. Sync with backend /table-prefs/users
     try {
       const pref = await apiClient.get(`/table-prefs/${TABLE_PREF_KEY}`, {
         skipGlobalLoader: true,
         silentError: true,
       });
       const d = pref?.data || {};
-      if (Array.isArray(d.columnOrder) && d.columnOrder.length) {
+      if (Array.isArray(d.columnOrder) && d.columnOrder.length)
         setColumnOrder(d.columnOrder);
-      }
       if (Array.isArray(d.hiddenColumns)) {
         const vis = {};
         d.hiddenColumns.forEach((colId) => {
           vis[colId] = false;
         });
         setColumnVisibility(vis);
-      } else if (d.columnVisibility && typeof d.columnVisibility === "object") {
-        setColumnVisibility(d.columnVisibility);
       }
-      if (d.pinnedColumns && typeof d.pinnedColumns === "object") {
+      if (d.pinnedColumns && typeof d.pinnedColumns === "object")
         setPinned(d.pinnedColumns);
-      }
     } catch {}
   }, []);
 
   useEffect(() => {
     fetchUsers();
-    fetchLocations();
+    fetchMeta();
     loadPrefs();
-  }, [fetchUsers, fetchLocations, loadPrefs]);
+  }, [fetchUsers, fetchMeta, loadPrefs]);
 
   const savePrefs = useCallback(
     async (nextOrder, nextPinned, nextVisibility) => {
       setColumnOrder(nextOrder);
       setPinned(nextPinned);
       setColumnVisibility(nextVisibility);
-
-      // Save full state locally
       try {
         localStorage.setItem(
           PREF_STORAGE_KEY,
@@ -201,12 +193,9 @@ export function UsersPage() {
           }),
         );
       } catch {}
-
-      // Backend schema expects hiddenColumns array
       const hiddenColumns = Object.entries(nextVisibility || {})
         .filter(([, visible]) => visible === false)
         .map(([colId]) => colId);
-
       try {
         await apiClient.put(
           `/table-prefs/${TABLE_PREF_KEY}`,
@@ -215,10 +204,7 @@ export function UsersPage() {
             pinnedColumns: nextPinned,
             hiddenColumns,
           },
-          {
-            skipGlobalLoader: true,
-            silentError: true,
-          },
+          { skipGlobalLoader: true, silentError: true },
         );
       } catch {}
     },
@@ -235,6 +221,15 @@ export function UsersPage() {
     [pinned, columnOrder, columnVisibility, savePrefs],
   );
 
+  const roleOptions = useMemo(
+    () =>
+      rolesList.map((r) => ({
+        value: r._id,
+        label: r.label || r.name,
+      })),
+    [rolesList],
+  );
+
   const locationOptions = useMemo(
     () =>
       locationsList.map((l) => ({
@@ -249,13 +244,46 @@ export function UsersPage() {
       { value: "", label: "None" },
       ...users
         .filter((u) => !editing || u._id !== editing._id)
-        .map((u) => ({
-          value: u._id,
-          label: `${u.username} (${u.role})`,
-        })),
+        .map((u) => {
+          const roleLabel =
+            typeof u.role === "object" ? u.role?.label || u.role?.name : u.role;
+          return {
+            value: u._id,
+            label: `${u.username} (${roleLabel || "—"})`,
+          };
+        }),
     ],
     [users, editing],
   );
+
+  const openPermissionDrawer = async (user) => {
+    setPermDrawerUser(user);
+    try {
+      const r = await apiClient.get(`/roles/user/${user._id}/effective`);
+      setOverrideValue(r?.data?.overrides || []);
+      setRoleBasePerms(r?.data?.user?.role?.permissions || []);
+    } catch {
+      setOverrideValue([]);
+      setRoleBasePerms([]);
+    }
+  };
+
+  const saveUserOverrides = async () => {
+    if (!permDrawerUser) return;
+    setSavingPerms(true);
+    try {
+      await apiClient.patch(`/roles/user/${permDrawerUser._id}/overrides`, {
+        permissionOverrides: overrideValue,
+      });
+      toast.success("User permissions updated");
+      setPermDrawerUser(null);
+      fetchUsers();
+    } catch {
+      // handled by interceptor
+    } finally {
+      setSavingPerms(false);
+    }
+  };
 
   const formik = useFormik({
     enableReinitialize: true,
@@ -267,13 +295,13 @@ export function UsersPage() {
       mobile: editing?.mobile || "",
       employeeCode: editing?.employeeCode || "",
       accountantLevel: editing?.accountantLevel || "",
-      role: editing?.role || "staff",
+      role:
+        typeof editing?.role === "object"
+          ? editing?.role?._id || ""
+          : editing?.role || rolesList[0]?._id || "",
       status: editing?.status || "Active",
       locations: Array.isArray(editing?.locations)
         ? editing.locations.map((l) => (typeof l === "object" ? l._id : l))
-        : [],
-      permissions: Array.isArray(editing?.permissions)
-        ? editing.permissions
         : [],
       headUserId:
         typeof editing?.headUserId === "object"
@@ -293,7 +321,6 @@ export function UsersPage() {
         fd.append("status", values.status);
         fd.append("headUserId", values.headUserId || "");
         fd.append("locations", JSON.stringify(values.locations || []));
-        fd.append("permissions", JSON.stringify(values.permissions || []));
 
         if (values.password) fd.append("password", values.password);
         if (avatarFile) fd.append("avatar", avatarFile);
@@ -338,7 +365,6 @@ export function UsersPage() {
       v.password,
       v.headUserId,
       v.locations?.length ? "yes" : "",
-      v.permissions?.length ? "yes" : "",
     ].filter(Boolean).length;
     return formik.dirty || filledCount >= 2;
   }, [formik.dirty, formik.values, avatarFile, editing]);
@@ -428,7 +454,14 @@ export function UsersPage() {
         },
       },
       { accessorKey: "employeeCode", header: "Emp Code" },
-      { accessorKey: "role", header: "Role" },
+      {
+        accessorKey: "role",
+        header: "Role",
+        cell: ({ getValue }) => {
+          const r = getValue();
+          return typeof r === "object" ? r?.label || r?.name || "—" : r || "—";
+        },
+      },
       { accessorKey: "mobile", header: "Mobile" },
       { accessorKey: "accountantLevel", header: "Acc. Level" },
       {
@@ -440,16 +473,6 @@ export function UsersPage() {
           return locs
             .map((l) => (typeof l === "object" ? l.name : l))
             .join(", ");
-        },
-      },
-      {
-        accessorKey: "permissions",
-        header: "Permissions",
-        cell: ({ getValue }) => {
-          const perms = getValue();
-          return Array.isArray(perms) && perms.length > 0
-            ? `${perms.length} assigned`
-            : "—";
         },
       },
       {
@@ -483,6 +506,17 @@ export function UsersPage() {
           const u = row.original;
           return (
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPermissionDrawer(u);
+                }}
+                className="p-1.5 rounded-lg hover:bg-[#eef6f2] dark:hover:bg-[#1b4332]/25 text-[#1b4332] dark:text-[#74c69d]"
+                title="Manage user permission overrides"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+              </button>
               {u.avatarUrl && (
                 <button
                   type="button"
@@ -536,10 +570,7 @@ export function UsersPage() {
         return {
           ...c,
           id: colId,
-          meta: {
-            ...c.meta,
-            pinned: pinned[colId] ?? c.meta?.pinned ?? null,
-          },
+          meta: { ...c.meta, pinned: pinned[colId] ?? c.meta?.pinned ?? null },
         };
       }),
     [columns, pinned],
@@ -551,8 +582,8 @@ export function UsersPage() {
         <div>
           <h1 className="text-2xl font-display font-semibold">User List</h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Manage RBAC users, locations, permissions, avatars &amp; strong
-            passwords
+            Manage RBAC users, dynamic roles, locations, avatars &amp;
+            user-level permission overrides
           </p>
         </div>
         <button
@@ -578,6 +609,7 @@ export function UsersPage() {
         total={users.length}
       />
 
+      {/* User Create / Edit Drawer */}
       <Drawer
         open={drawerOpen}
         onClose={requestCloseDrawer}
@@ -617,7 +649,6 @@ export function UsersPage() {
           autoComplete="off"
           noValidate
         >
-          {/* Hidden decoy inputs prevent Chrome/Edge from autofilling visible fields */}
           <input
             type="text"
             name="prevent_autofill_user"
@@ -633,7 +664,6 @@ export function UsersPage() {
             tabIndex={-1}
           />
 
-          {/* Section 1: Avatar */}
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-[var(--bg-subtle)]/40 border border-[var(--border-hairline)]">
             <div className="flex items-center gap-4">
               {avatarPreview ? (
@@ -656,7 +686,6 @@ export function UsersPage() {
                 </p>
               </div>
             </div>
-
             <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1b4332] text-white text-xs font-semibold cursor-pointer hover:opacity-90 transition shrink-0">
               <Upload className="w-3.5 h-3.5" />
               <span>{avatarPreview ? "Change Photo" : "Upload Photo"}</span>
@@ -669,7 +698,6 @@ export function UsersPage() {
             </label>
           </div>
 
-          {/* Section 2: Basic Details */}
           <FormSection
             icon={BadgeInfo}
             title="Basic Details"
@@ -690,23 +718,15 @@ export function UsersPage() {
                   placeholder="johndoe"
                 />
               </FormField>
-
-              <FormField
-                label="Employee Code"
-                error={
-                  formik.touched.employeeCode && formik.errors.employeeCode
-                }
-              >
+              <FormField label="Employee Code">
                 <FormInput
                   name="employeeCode"
                   autoComplete="off"
                   value={formik.values.employeeCode}
                   onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
                   placeholder="EMP-001"
                 />
               </FormField>
-
               <FormField
                 label="Email Address"
                 required
@@ -723,7 +743,6 @@ export function UsersPage() {
                   placeholder="john@himaira.com"
                 />
               </FormField>
-
               <FormField
                 label="Mobile Number"
                 error={formik.touched.mobile && formik.errors.mobile}
@@ -738,47 +757,37 @@ export function UsersPage() {
                   placeholder="9876543210"
                 />
               </FormField>
-
-              <FormField
-                label="Accountant Level"
-                error={
-                  formik.touched.accountantLevel &&
-                  formik.errors.accountantLevel
-                }
-              >
+              <FormField label="Accountant Level">
                 <FormInput
                   name="accountantLevel"
                   autoComplete="off"
                   value={formik.values.accountantLevel}
                   onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
                   placeholder="L1 / Senior"
                 />
               </FormField>
             </div>
           </FormSection>
 
-          {/* Section 3: Role, Access & Locations */}
           <FormSection
             icon={Shield}
             title="Access & Hierarchy"
-            subtitle="Role, reporting manager, branches, and permissions"
+            subtitle="Dynamic Role (from Role collection), reporting manager & branches"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField label="Role" required>
+              <FormField
+                label="Role"
+                required
+                error={formik.touched.role && formik.errors.role}
+              >
                 <FormSelect
                   name="role"
                   value={formik.values.role}
                   onChange={(e) => formik.setFieldValue("role", e.target.value)}
-                  options={[
-                    { value: "staff", label: "Staff" },
-                    { value: "report", label: "Report" },
-                    { value: "admin", label: "Admin" },
-                    { value: "superadmin", label: "Superadmin" },
-                  ]}
+                  options={roleOptions}
+                  placeholder="Select role..."
                 />
               </FormField>
-
               <FormField label="Status" required>
                 <FormSelect
                   name="status"
@@ -792,7 +801,6 @@ export function UsersPage() {
                   ]}
                 />
               </FormField>
-
               <FormField
                 label="Reporting Head (Head User)"
                 className="sm:col-span-2"
@@ -806,8 +814,7 @@ export function UsersPage() {
                   options={headUserOptions}
                 />
               </FormField>
-
-              <FormField label="Assigned Locations">
+              <FormField label="Assigned Locations" className="sm:col-span-2">
                 <FormMultiSelect
                   value={formik.values.locations}
                   onChange={(vals) => formik.setFieldValue("locations", vals)}
@@ -815,19 +822,9 @@ export function UsersPage() {
                   placeholder="Select branches..."
                 />
               </FormField>
-
-              <FormField label="Permissions">
-                <FormMultiSelect
-                  value={formik.values.permissions}
-                  onChange={(vals) => formik.setFieldValue("permissions", vals)}
-                  options={PERMISSION_OPTIONS}
-                  placeholder="Select permissions..."
-                />
-              </FormField>
             </div>
           </FormSection>
 
-          {/* Section 4: Security */}
           <FormSection
             icon={KeyRound}
             title="Security"
@@ -857,7 +854,50 @@ export function UsersPage() {
         </form>
       </Drawer>
 
-      {/* Discard Unsaved Changes Confirmation Modal */}
+      {/* User-wise Permission Overrides Drawer */}
+      <Drawer
+        open={!!permDrawerUser}
+        onClose={() => setPermDrawerUser(null)}
+        widthClass="max-w-4xl"
+        closeOnOverlayClick={false}
+        icon={ShieldCheck}
+        title={
+          permDrawerUser
+            ? `Permission Overrides — ${permDrawerUser.username}`
+            : "Permission Overrides"
+        }
+        subtitle="Click any cell to cycle: Inherit → Force Allow → Force Deny"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPermDrawerUser(null)}
+              className="btn-ghost px-4 py-2 rounded-xl text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingPerms}
+              onClick={saveUserOverrides}
+              className="btn-pine px-5 py-2 rounded-xl text-xs"
+            >
+              {savingPerms ? "Saving..." : "Save Overrides"}
+            </button>
+          </>
+        }
+      >
+        <PermissionMatrix
+          mode="override"
+          modules={catalog.modules}
+          actions={catalog.actions}
+          value={overrideValue}
+          onChange={setOverrideValue}
+          rolePermissions={roleBasePerms}
+        />
+      </Drawer>
+
+      {/* Discard Confirmation Modal */}
       {confirmDiscardOpen && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/50 backdrop-blur-[2px] p-4">
           <div className="apex-card w-full max-w-sm p-6 space-y-4 shadow-2xl border border-[var(--border-hairline)]">

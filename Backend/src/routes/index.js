@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticateJwt } from "../middleware/authenticateJwt.js";
 import { scopeLocation } from "../middleware/scopeLocation.js";
 import authRoutes from "./authRoutes.js";
+import roleRoutes from "./roleRoutes.js"; // <-- 1. Add this
 import locationRoutes from "./locationRoutes.js";
 import termRoutes from "./termRoutes.js";
 import expenseHeadRoutes from "./expenseHeadRoutes.js";
@@ -16,6 +17,7 @@ import reportRoutes from "./reportRoutes.js";
 
 const router = Router();
 router.use("/auth", authRoutes);
+router.use("/roles", authenticateJwt, scopeLocation, roleRoutes); // <-- 2. Add this
 router.use("/locations", authenticateJwt, scopeLocation, locationRoutes);
 router.use("/terms", authenticateJwt, scopeLocation, termRoutes);
 router.use("/expense-heads", authenticateJwt, scopeLocation, expenseHeadRoutes);

@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
 import { validateBody } from "../middleware/validateBody.js";
 import { createUserSchema, updateUserSchema } from "../schemas/userSchema.js";
@@ -18,14 +17,14 @@ import {
 
 const router = Router();
 
-// Public/authenticated avatar view or download (?download=true)
+// Avatar view or download (?download=true)
 router.get("/avatar/:filename", getUserAvatar);
 
-router.get("/", authorizePermission(PERMISSIONS.USERS_MANAGE), listUsers);
-router.get("/:id", authorizePermission(PERMISSIONS.USERS_MANAGE), getUser);
+router.get("/", authorizePermission("users", "read"), listUsers);
+router.get("/:id", authorizePermission("users", "read"), getUser);
 router.post(
   "/",
-  authorizePermission(PERMISSIONS.USERS_MANAGE),
+  authorizePermission("users", "create"),
   uploadAvatarMulter,
   compressAndSaveAvatar,
   validateBody(createUserSchema),
@@ -33,16 +32,12 @@ router.post(
 );
 router.patch(
   "/:id",
-  authorizePermission(PERMISSIONS.USERS_MANAGE),
+  authorizePermission("users", "update"),
   uploadAvatarMulter,
   compressAndSaveAvatar,
   validateBody(updateUserSchema),
   updateUser,
 );
-router.delete(
-  "/:id",
-  authorizePermission(PERMISSIONS.USERS_MANAGE),
-  deleteUser,
-);
+router.delete("/:id", authorizePermission("users", "delete"), deleteUser);
 
 export default router;

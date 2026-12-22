@@ -27,7 +27,9 @@ export function AuthProvider({ children }) {
     setAccessToken(null);
     setUser(null);
   }, []);
+
   const refreshedRef = useRef(false);
+
   useEffect(() => {
     const onLogout = () => {
       setAccessToken(null);
@@ -67,30 +69,64 @@ export function AuthProvider({ children }) {
     const token = res?.data?.accessToken || res?.accessToken || null;
     setAccessToken(token);
     const inlineUser = res?.data?.user || res?.user || null;
-    if (inlineUser && Array.isArray(inlineUser.effectivePerms)) {
+
+    // Agar login response mein hi matrix/permissions aa gayi hon to direct use karein
+    if (
+      inlineUser &&
+      (inlineUser.effectivePermissions || inlineUser.permissions)
+    ) {
       setUser(inlineUser);
       return inlineUser;
     }
+
     const me = await apiClient.get("/auth/me", { skipGlobalLoader: true });
     const nextUser = me?.data?.user || me?.user || inlineUser;
     setUser(nextUser);
     return nextUser;
   };
 
+  const roleName =
+    typeof user?.role === "object" ? user?.role?.name : user?.role;
+  const isSuperadmin = roleName === "superadmin";
+
+  // Supports both new matrix: can("users", "create") and legacy: can("users:create")
   const can = useCallback(
-    (perm) => {
-      if (!perm) return true;
-      if (user?.role === "superadmin" || user?.role === "admin") return true;
-      const perms = Array.isArray(user?.effectivePerms)
-        ? user.effectivePerms
-        : [];
-      return perms.includes("*") || perms.includes(perm);
+    (moduleName, action = "read") => {
+      if (!moduleName) return true;
+      if (!user) return false;
+      if (isSuperadmin) return true;
+
+      const matrix = user?.effectivePermissions || user?.permissions || {};
+      if (matrix && typeof matrix === "object" && !Array.isArray(matrix)) {
+        return Boolean(matrix?.[moduleName]?.[action]);
+      }
+
+      // Fallback agar koi legacy string array bacha ho
+      if (Array.isArray(user?.effectivePerms)) {
+        return (
+          user.effectivePerms.includes("*") ||
+          user.effectivePerms.includes(moduleName)
+        );
+      }
+
+      return false;
     },
-    [user],
+    [user, isSuperadmin],
   );
 
   return (
-    <AuthContext.Provider value={{ user, booting, login, logout, can }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        booting,
+        loading: booting, // PermissionRoute.jsx compatibility
+        isSuperadmin,
+        permissions: user?.effectivePermissions || user?.permissions || {},
+        login,
+        logout,
+        can,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

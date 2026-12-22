@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import path from "path";
 import { runQueryWithEnvMediator } from "../services/mediatorQueryService.js";
 import { sendFileResponse, deleteFileIfExists } from "../utils/fileDownload.js";
+import { invalidatePermissionCache } from "../utils/permissionResolver.js";
 
 const AVATAR_DIR = path.resolve("uploads/avatars");
 
@@ -9,7 +10,7 @@ const AVATAR_DIR = path.resolve("uploads/avatars");
 function normalizeUserPayload(body = {}) {
   const data = { ...body };
 
-  for (const field of ["locations", "permissions"]) {
+  for (const field of ["locations", "permissionOverrides"]) {
     if (typeof data[field] === "string") {
       try {
         const parsed = JSON.parse(data[field] || "[]");
@@ -57,6 +58,7 @@ export const listUsers = async (_req, res) => {
     limit: 200,
     projection: "-passwordHash -refreshTokenHash",
     populate: [
+      { path: "role", select: "name label" },
       { path: "locations", select: "name" },
       { path: "deletedBy", select: "username email" },
     ],
@@ -70,6 +72,10 @@ export const getUser = async (req, res) => {
     action: "get",
     id: req.params.id,
     projection: "-passwordHash -refreshTokenHash",
+    populate: [
+      { path: "role", select: "name label permissions" },
+      { path: "locations", select: "name" },
+    ],
   });
   if (!r.data || r.data.isDeleted) {
     return res.status(404).json({ ok: false, message: "User not found" });
@@ -159,6 +165,9 @@ export const updateUser = async (req, res) => {
       projection: "-passwordHash -refreshTokenHash",
     });
 
+    // Clear cached permissions immediately after role / override update
+    invalidatePermissionCache(req.params.id);
+
     // Delete old avatar only AFTER DB update succeeds
     if (req.savedAvatarUrl && existing.data.avatarUrl) {
       deleteFileIfExists(AVATAR_DIR, existing.data.avatarUrl);
@@ -213,6 +222,9 @@ export const deleteUser = async (req, res) => {
       refreshTokenHash: "", // active session revoke
     },
   });
+
+  // Revoke cached permissions immediately
+  invalidatePermissionCache(req.params.id);
 
   res.json({
     ok: true,

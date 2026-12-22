@@ -1,6 +1,8 @@
+import { isSuperadminRole } from "../utils/permissionResolver.js";
+
 export function scopeLocation(req, _res, next) {
-  const isSuper = req.user.role === "superadmin";
-  const allowed = (req.user.locations || []).map(String);
+  const isSuper = isSuperadminRole(req.user?.role);
+  const allowed = (req.user?.locations || []).map(String);
   const requested = req.query.locationId || req.body?.locationId;
 
   if (isSuper) {

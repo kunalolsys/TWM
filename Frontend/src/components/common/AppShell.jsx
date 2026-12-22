@@ -31,11 +31,41 @@ import { CommandPalette } from "./CommandPalette";
 import { FormSelect } from "../form/FormKit";
 
 const QUICK_CREATE = [
-  { label: "New Manual Bill", path: "/billing/new", icon: FilePlus2 },
-  { label: "Tailoring Booking", path: "/tailoring/new", icon: Scissors },
-  { label: "Alteration Booking", path: "/alteration/new", icon: Wand2 },
-  { label: "Issue Gate Pass", path: "/gate-passes/new", icon: Truck },
-  { label: "Scan Return", path: "/returns/scan", icon: QrCode },
+  {
+    label: "New Manual Bill",
+    path: "/billing/new",
+    icon: FilePlus2,
+    module: "billing",
+    action: "create",
+  },
+  {
+    label: "Tailoring Booking",
+    path: "/tailoring/new",
+    icon: Scissors,
+    module: "tailoring",
+    action: "create",
+  },
+  {
+    label: "Alteration Booking",
+    path: "/alteration/new",
+    icon: Wand2,
+    module: "alterations",
+    action: "create",
+  },
+  {
+    label: "Issue Gate Pass",
+    path: "/gate-passes/new",
+    icon: Truck,
+    module: "gatepass",
+    action: "create",
+  },
+  {
+    label: "Scan Return",
+    path: "/returns/scan",
+    icon: QrCode,
+    module: "returns",
+    action: "create",
+  },
 ];
 
 export function AppShell({ theme, onToggleTheme }) {
@@ -51,6 +81,18 @@ export function AppShell({ theme, onToggleTheme }) {
   const [branches, setBranches] = useState([]);
   const [branchId, setBranchId] = useState(getActiveBranchId());
   const [branchTick, setBranchTick] = useState(0);
+
+  const hasAccess = (entry) => {
+    if (!entry?.module) return true;
+    return can(entry.module, entry.action || "read");
+  };
+
+  const roleLabel =
+    typeof user?.role === "object"
+      ? user?.role?.label || user?.role?.name || "User"
+      : user?.role || "superadmin";
+
+  const allowedQuickCreate = QUICK_CREATE.filter((q) => hasAccess(q));
 
   useEffect(() => {
     apiClient
@@ -141,132 +183,141 @@ export function AppShell({ theme, onToggleTheme }) {
             isCollapsed ? "overflow-visible" : "overflow-y-auto"
           }`}
         >
-          {SIDEBAR_GROUPS.map((group) => (
-            <div key={group.header} className="space-y-1">
-              {!isCollapsed && (
-                <div className="px-2.5 text-[10px] font-bold tracking-widest uppercase text-[var(--text-secondary)]/80">
-                  {group.header}
-                </div>
-              )}
+          {SIDEBAR_GROUPS.map((group) => {
+            // Check if any item in this group is visible to the user
+            const visibleItems = group.items.filter((item) => {
+              if (item.path) return hasAccess(item);
+              return (item.children || []).some((c) => hasAccess(c));
+            });
 
-              {group.items.map((item) => {
-                const Icon = item.icon;
+            if (!visibleItems.length) return null;
 
-                if (item.path) {
-                  if (item.perm && !can(item.perm)) return null;
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      end={item.path === "/"}
-                      onClick={() => setMobileOpen(false)}
-                      className={({ isActive }) =>
-                        `relative group flex items-center ${
-                          isCollapsed ? "justify-center px-2" : "gap-2.5 px-3"
-                        } py-2.5 rounded-xl text-[13px] font-semibold transition-colors ${
-                          isActive
-                            ? "bg-[#1b4332] text-[#f8f7f3]"
-                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                        }`
-                      }
-                    >
-                      {Icon && <Icon className="w-4 h-4 shrink-0" />}
-                      {!isCollapsed && (
-                        <span className="truncate">{item.label}</span>
-                      )}
-                      {isCollapsed && (
-                        <span className="pointer-events-none absolute left-full ml-3 px-2.5 py-1.5 rounded-lg bg-[#1b4332] text-[#f8f7f3] text-xs font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all z-50 shadow-lg">
-                          {item.label}
-                        </span>
-                      )}
-                    </NavLink>
-                  );
-                }
+            return (
+              <div key={group.header} className="space-y-1">
+                {!isCollapsed && (
+                  <div className="px-2.5 text-[10px] font-bold tracking-widest uppercase text-[var(--text-secondary)]/80">
+                    {group.header}
+                  </div>
+                )}
 
-                const children = (item.children || []).filter((c) =>
-                  can(c.perm),
-                );
-                if (!children.length) return null;
-                const isOpen = !isCollapsed && openKey === item.key;
-                const anyActive = children.some(
-                  (c) => c.path === location.pathname,
-                );
+                {visibleItems.map((item) => {
+                  const Icon = item.icon;
 
-                return (
-                  <div key={item.key} className="space-y-0.5">
-                    <button
-                      type="button"
-                      onClick={() => toggleAccordion(item.key)}
-                      className={`relative group w-full flex items-center ${
-                        isCollapsed
-                          ? "justify-center px-2"
-                          : "justify-between px-3"
-                      } py-2 rounded-xl text-[13px] font-medium transition-colors ${
-                        anyActive
-                          ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold"
-                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                  if (item.path) {
+                    return (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        end={item.path === "/"}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive }) =>
+                          `relative group flex items-center ${
+                            isCollapsed ? "justify-center px-2" : "gap-2.5 px-3"
+                          } py-2.5 rounded-xl text-[13px] font-semibold transition-colors ${
+                            isActive
+                              ? "bg-[#1b4332] text-[#f8f7f3]"
+                              : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                          }`
+                        }
+                      >
                         {Icon && <Icon className="w-4 h-4 shrink-0" />}
                         {!isCollapsed && (
                           <span className="truncate">{item.label}</span>
                         )}
-                      </span>
-                      {!isCollapsed && (
-                        <motion.span
-                          animate={{ rotate: isOpen ? 180 : 0 }}
-                          transition={{ duration: 0.18 }}
-                          className="shrink-0"
-                        >
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        </motion.span>
-                      )}
-                      {isCollapsed && (
-                        <span className="pointer-events-none absolute left-full ml-3 px-2.5 py-1.5 rounded-lg bg-[#1b4332] text-[#f8f7f3] text-xs font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all z-50 shadow-lg">
-                          {item.label}
-                        </span>
-                      )}
-                    </button>
+                        {isCollapsed && (
+                          <span className="pointer-events-none absolute left-full ml-3 px-2.5 py-1.5 rounded-lg bg-[#1b4332] text-[#f8f7f3] text-xs font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all z-50 shadow-lg">
+                            {item.label}
+                          </span>
+                        )}
+                      </NavLink>
+                    );
+                  }
 
-                    <AnimatePresence initial={false}>
-                      {isOpen && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{
-                            duration: 0.2,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          className="overflow-hidden"
-                        >
-                          <div className="ml-5 pl-3 border-l border-[var(--border-hairline)] space-y-0.5 py-1">
-                            {children.map((c) => (
-                              <NavLink
-                                key={c.path}
-                                to={c.path}
-                                onClick={() => setMobileOpen(false)}
-                                className={({ isActive }) =>
-                                  `block px-2.5 py-1.5 rounded-lg text-[12px] transition-colors ${
-                                    isActive
-                                      ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold"
-                                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                                  }`
-                                }
-                              >
-                                {c.label}
-                              </NavLink>
-                            ))}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+                  const children = (item.children || []).filter((c) =>
+                    hasAccess(c),
+                  );
+                  if (!children.length) return null;
+                  const isOpen = !isCollapsed && openKey === item.key;
+                  const anyActive = children.some(
+                    (c) => c.path === location.pathname,
+                  );
+
+                  return (
+                    <div key={item.key} className="space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleAccordion(item.key)}
+                        className={`relative group w-full flex items-center ${
+                          isCollapsed
+                            ? "justify-center px-2"
+                            : "justify-between px-3"
+                        } py-2 rounded-xl text-[13px] font-medium transition-colors ${
+                          anyActive
+                            ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold"
+                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          {Icon && <Icon className="w-4 h-4 shrink-0" />}
+                          {!isCollapsed && (
+                            <span className="truncate">{item.label}</span>
+                          )}
+                        </span>
+                        {!isCollapsed && (
+                          <motion.span
+                            animate={{ rotate: isOpen ? 180 : 0 }}
+                            transition={{ duration: 0.18 }}
+                            className="shrink-0"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </motion.span>
+                        )}
+                        {isCollapsed && (
+                          <span className="pointer-events-none absolute left-full ml-3 px-2.5 py-1.5 rounded-lg bg-[#1b4332] text-[#f8f7f3] text-xs font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all z-50 shadow-lg">
+                            {item.label}
+                          </span>
+                        )}
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{
+                              duration: 0.2,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className="overflow-hidden"
+                          >
+                            <div className="ml-5 pl-3 border-l border-[var(--border-hairline)] space-y-0.5 py-1">
+                              {children.map((c) => (
+                                <NavLink
+                                  key={c.path}
+                                  to={c.path}
+                                  onClick={() => setMobileOpen(false)}
+                                  className={({ isActive }) =>
+                                    `block px-2.5 py-1.5 rounded-lg text-[12px] transition-colors ${
+                                      isActive
+                                        ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold"
+                                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                                    }`
+                                  }
+                                >
+                                  {c.label}
+                                </NavLink>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
 
         {/* Bottom Profile Card */}
@@ -288,7 +339,7 @@ export function AppShell({ theme, onToggleTheme }) {
                     {user?.username || "Admin"}
                   </div>
                   <div className="text-[10px] text-[#2d6a4f] dark:text-[#52b788] capitalize truncate">
-                    {user?.role || "superadmin"} • Online
+                    {roleLabel} • Online
                   </div>
                 </div>
               )}
@@ -348,7 +399,7 @@ export function AppShell({ theme, onToggleTheme }) {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
-        <header className="sticky z-40 top-0 z-20 h-16 bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-40 h-16 bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -373,7 +424,7 @@ export function AppShell({ theme, onToggleTheme }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden lg:block w-48">
+            <div className="hidden lg:block w-48 relative z-50">
               <FormSelect
                 value={branchId}
                 options={branchOptions}
@@ -386,43 +437,45 @@ export function AppShell({ theme, onToggleTheme }) {
               />
             </div>
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setQuickOpen((o) => !o)}
-                className="btn-pine px-3.5 py-2 text-xs whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" /> Create
-              </button>
-              <AnimatePresence>
-                {quickOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 6 }}
-                    className="absolute right-0 mt-2 w-52 apex-card p-1.5 z-40 shadow-xl"
-                  >
-                    {QUICK_CREATE.map((q) => {
-                      const QIcon = q.icon;
-                      return (
-                        <button
-                          key={q.path}
-                          type="button"
-                          onClick={() => {
-                            setQuickOpen(false);
-                            navigate(q.path);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--bg-subtle)] transition text-left"
-                        >
-                          <QIcon className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />
-                          <span>{q.label}</span>
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            {allowedQuickCreate.length > 0 && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setQuickOpen((o) => !o)}
+                  className="btn-pine px-3.5 py-2 text-xs whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Create
+                </button>
+                <AnimatePresence>
+                  {quickOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 6 }}
+                      className="absolute right-0 mt-2 w-52 apex-card p-1.5 z-40 shadow-xl"
+                    >
+                      {allowedQuickCreate.map((q) => {
+                        const QIcon = q.icon;
+                        return (
+                          <button
+                            key={q.path}
+                            type="button"
+                            onClick={() => {
+                              setQuickOpen(false);
+                              navigate(q.path);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--bg-subtle)] transition text-left"
+                          >
+                            <QIcon className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />
+                            <span>{q.label}</span>
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
 
             <button
               type="button"

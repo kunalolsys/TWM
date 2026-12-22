@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { moduleOverrideSchema } from "../schemas/permissionMatrixSchema.js";
+
 const { ObjectId } = mongoose.Schema.Types;
 
 const userSchema = new mongoose.Schema(
@@ -20,12 +22,12 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: { type: String, required: true },
     role: {
-      type: String,
-      enum: ["superadmin", "admin", "report", "staff"],
-      default: "staff",
+      type: ObjectId,
+      ref: "Role",
+      required: true,
       index: true,
     },
-    permissions: [{ type: String }],
+    permissionOverrides: { type: [moduleOverrideSchema], default: [] },
     locations: [{ type: ObjectId, ref: "Location" }],
     headUserId: { type: ObjectId, ref: "User", default: null },
     employeeCode: { type: String, default: "" },

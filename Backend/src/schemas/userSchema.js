@@ -14,6 +14,37 @@ const jsonArray = z.preprocess((val) => {
   return val;
 }, z.array(z.string()).default([]));
 
+const jsonOverrideArray = z.preprocess(
+  (val) => {
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      if (!trimmed) return [];
+      try {
+        const parsed = JSON.parse(trimmed);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return val;
+  },
+  z
+    .array(
+      z.object({
+        module: z.string().trim().min(1).toLowerCase(),
+        actions: z.object({
+          read: z.boolean().optional(),
+          create: z.boolean().optional(),
+          update: z.boolean().optional(),
+          delete: z.boolean().optional(),
+          import: z.boolean().optional(),
+          export: z.boolean().optional(),
+        }),
+      }),
+    )
+    .default([]),
+);
+
 const emptyToNull = z.preprocess(
   (val) => (val === "" || val === "null" || val === "undefined" ? null : val),
   z.string().nullable().optional(),
@@ -26,9 +57,9 @@ export const createUserSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters")
     .optional(),
-  role: z.enum(["superadmin", "admin", "report", "staff"]).default("staff"),
+  role: z.string().trim().min(1, "Role ID is required"), // Role collection _id
   status: z.enum(["Active", "Blocked"]).default("Active"),
-  permissions: jsonArray,
+  permissionOverrides: jsonOverrideArray,
   locations: jsonArray,
   headUserId: emptyToNull,
   employeeCode: z.string().trim().optional().default(""),
