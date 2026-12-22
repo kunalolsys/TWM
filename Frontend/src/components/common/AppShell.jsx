@@ -105,7 +105,7 @@ export function AppShell({ theme, onToggleTheme }) {
                   HIMAIRA
                 </div>
                 <div className="text-[10px] tracking-widest uppercase text-[var(--text-secondary)] mt-0.5 truncate">
-                  Atelier ERP v15
+                  Atelier ERP
                 </div>
               </div>
             </div>
@@ -377,7 +377,7 @@ export function AppShell({ theme, onToggleTheme }) {
               <FormSelect
                 value={branchId}
                 options={branchOptions}
-                searchable={false}
+                searchable={true}
                 onChange={(e) => {
                   setBranchId(e.target.value);
                   setActiveBranchId(e.target.value);
@@ -451,7 +451,7 @@ export function AppShell({ theme, onToggleTheme }) {
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5 w-full mx-auto">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}

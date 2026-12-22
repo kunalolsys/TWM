@@ -7,9 +7,11 @@ const gatePassSchema = new mongoose.Schema(
     sendTo: String,
     deliveryDate: Date,
     status: { type: String, default: "Dispatched" },
-    items: [{ barcode: String, itemName: String, itemDesc: String, quantity: Number }],
+    items: [
+      { barcode: String, itemName: String, itemDesc: String, quantity: Number },
+    ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 gatePassSchema.index({ locationId: 1, createdAt: -1 });
 gatePassSchema.index({ sendTo: 1, status: 1 });

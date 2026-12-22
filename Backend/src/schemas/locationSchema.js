@@ -15,5 +15,7 @@ export const createLocationSchema = z.object({
 });
 export const updateLocationSchema = createLocationSchema.partial();
 export const reorderLocationsSchema = z.object({
-  items: z.array(z.object({ id: z.string(), parentId: z.string().nullable().optional() })),
+  items: z.array(
+    z.object({ id: z.string(), parentId: z.string().nullable().optional() }),
+  ),
 });

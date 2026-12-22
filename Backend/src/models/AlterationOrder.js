@@ -10,12 +10,27 @@ const alterationOrderSchema = new mongoose.Schema(
     customer: { name: String, phone: String, email: String, address: String },
     balanceAmount: { type: Number, default: 0 },
     measurementDetails: String,
-    items: [{ barcode: String, itemName: String, itemDesc: String, qty: Number, tailorName: String }],
-    stage: { type: String, enum: ["booked", "altered", "delivery", "delivered"], default: "booked" },
+    items: [
+      {
+        barcode: String,
+        itemName: String,
+        itemDesc: String,
+        qty: Number,
+        tailorName: String,
+      },
+    ],
+    stage: {
+      type: String,
+      enum: ["booked", "altered", "delivery", "delivered"],
+      default: "booked",
+    },
     dates: { booking: Date, qc: Date, alterDelivery: Date, delivery: Date },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 alterationOrderSchema.index({ locationId: 1, stage: 1, createdAt: -1 });
 alterationOrderSchema.index({ invoiceNo: 1, "customer.phone": 1 });
-export const AlterationOrder = mongoose.model("AlterationOrder", alterationOrderSchema);
+export const AlterationOrder = mongoose.model(
+  "AlterationOrder",
+  alterationOrderSchema,
+);

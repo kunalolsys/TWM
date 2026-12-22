@@ -144,7 +144,7 @@ export function GatePassPage() {
                 name="status"
                 value={formik.values.status}
                 onChange={formik.handleChange}
-                searchable={false}
+                searchable={true}
                 options={[
                   { value: "Dispatched", label: "Dispatched" },
                   { value: "Pending", label: "Pending" },

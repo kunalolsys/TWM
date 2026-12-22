@@ -255,7 +255,7 @@ export function ManualBillPage() {
                 name="paymentMode"
                 value={formik.values.paymentMode}
                 onChange={formik.handleChange}
-                searchable={false}
+                searchable={true}
                 options={[
                   { value: "UPI", label: "UPI / QR" },
                   { value: "Cash", label: "Cash" },
@@ -281,7 +281,7 @@ export function ManualBillPage() {
                 name="status"
                 value={formik.values.status}
                 onChange={formik.handleChange}
-                searchable={false}
+                searchable={true}
                 options={[
                   { value: "Pending", label: "Pending" },
                   { value: "Completed", label: "Completed" },
@@ -416,7 +416,7 @@ export function ManualBillPage() {
                   onChange={(e) =>
                     setDraft({ ...draft, discountType: e.target.value })
                   }
-                  searchable={false}
+                  searchable={true}
                   options={[
                     { value: "Amount", label: "Flat Amount (₹)" },
                     { value: "Percent", label: "Percentage (%)" },

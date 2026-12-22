@@ -7,10 +7,21 @@ const manualBillSchema = new mongoose.Schema(
     customer: { name: String, phone: String, email: String },
     items: [
       {
-        barcode: String, division: String, section: String, subSection: String,
-        brand: String, lotNo: String, size: String, mrp: Number, qty: Number,
-        discountType: String, discount: Number, salePrice: Number, salesPerson: String,
-        issue: String, remark: String,
+        barcode: String,
+        division: String,
+        section: String,
+        subSection: String,
+        brand: String,
+        lotNo: String,
+        size: String,
+        mrp: Number,
+        qty: Number,
+        discountType: String,
+        discount: Number,
+        salePrice: Number,
+        salesPerson: String,
+        issue: String,
+        remark: String,
       },
     ],
     advanceAmount: { type: Number, default: 0 },
@@ -24,7 +35,7 @@ const manualBillSchema = new mongoose.Schema(
     status: { type: String, default: "Pending" },
     createdBy: { type: String, default: "" },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 manualBillSchema.index({ locationId: 1, createdAt: -1 });
 manualBillSchema.index({ "customer.phone": 1, ginesysInvoiceNo: 1 });

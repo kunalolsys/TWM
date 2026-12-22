@@ -7,7 +7,10 @@ const returnArticleSchema = new mongoose.Schema(
     quantity: { type: Number, required: true },
     returnDate: { type: Date, default: Date.now },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 returnArticleSchema.index({ locationId: 1, returnDate: -1 });
-export const ReturnArticle = mongoose.model("ReturnArticle", returnArticleSchema);
+export const ReturnArticle = mongoose.model(
+  "ReturnArticle",
+  returnArticleSchema,
+);

@@ -16,14 +16,18 @@ app.use(cookieParser());
 app.use(express.json({ limit: "5mb" }));
 app.use(rateLimit({ windowMs: 60_000, max: 300 }));
 
-app.get("/health", (_req, res) => res.json({
-  ok: true,
-  service: "himaira-erp-api-v5",
-  queryEngine: env.queryEngine,
-  queryTarget: env.queryMediatorTarget,
-}));
+app.get("/health", (_req, res) =>
+  res.json({
+    ok: true,
+    service: "himaira-erp-api-v5",
+    queryEngine: env.queryEngine,
+    queryTarget: env.queryMediatorTarget,
+  }),
+);
 app.use("/api", apiRoutes);
 app.use(errorHandler);
 
 await connectDb();
-app.listen(env.port, () => console.log(`HIMAIRA API v5 running on http://localhost:${env.port}`));
+app.listen(env.port, () =>
+  console.log(`HIMAIRA API v5 running on http://localhost:${env.port}`),
+);

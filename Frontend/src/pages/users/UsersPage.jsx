@@ -316,7 +316,7 @@ export function UsersPage() {
                   value={formik.values.role}
                   onChange={formik.handleChange}
                   options={ROLE_OPTIONS}
-                  searchable={false}
+                  searchable={true}
                 />
               </FormField>
               <FormField label="Status">
@@ -324,7 +324,7 @@ export function UsersPage() {
                   name="status"
                   value={formik.values.status}
                   onChange={formik.handleChange}
-                  searchable={false}
+                  searchable={true}
                   options={[
                     { value: "Active", label: "Active" },
                     { value: "Blocked", label: "Blocked" },

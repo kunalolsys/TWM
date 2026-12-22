@@ -74,7 +74,9 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         const local = JSON.parse(localRaw);
         if (Array.isArray(local.columnOrder)) setColumnOrder(local.columnOrder);
         if (local.columnVisibility) setColumnVisibility(local.columnVisibility);
-        if (local.pinnedColumns) setPinned(local.pinnedColumns);
+        if (local.pinnedColumns && typeof local.pinnedColumns === "object") {
+          setPinned(local.pinnedColumns);
+        }
       }
     } catch {}
 
@@ -85,12 +87,21 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         silentError: true,
       });
       const d = pref?.data || {};
-      if (Array.isArray(d.columnOrder) && d.columnOrder.length)
+      if (Array.isArray(d.columnOrder) && d.columnOrder.length) {
         setColumnOrder(d.columnOrder);
-      if (d.columnVisibility && typeof d.columnVisibility === "object")
+      }
+      if (Array.isArray(d.hiddenColumns)) {
+        const vis = {};
+        d.hiddenColumns.forEach((colId) => {
+          vis[colId] = false;
+        });
+        setColumnVisibility(vis);
+      } else if (d.columnVisibility && typeof d.columnVisibility === "object") {
         setColumnVisibility(d.columnVisibility);
-      if (d.pinnedColumns && typeof d.pinnedColumns === "object")
+      }
+      if (d.pinnedColumns && typeof d.pinnedColumns === "object") {
         setPinned(d.pinnedColumns);
+      }
     } catch {}
   }, [type, storageKey]);
 
@@ -102,27 +113,45 @@ export function ReportPage({ type, title, columns, defaultStage }) {
     setColumnOrder(nextOrder);
     setPinned(nextPinned);
     setColumnVisibility(nextVisibility);
-    const payload = {
-      columnOrder: nextOrder,
-      pinnedColumns: nextPinned,
-      columnVisibility: nextVisibility,
-    };
+
+    // Save full state locally
     try {
-      localStorage.setItem(storageKey, JSON.stringify(payload));
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          columnOrder: nextOrder,
+          pinnedColumns: nextPinned,
+          columnVisibility: nextVisibility,
+        }),
+      );
     } catch {}
+
+    // Backend schema expects hiddenColumns array
+    const hiddenColumns = Object.entries(nextVisibility || {})
+      .filter(([, visible]) => visible === false)
+      .map(([colId]) => colId);
+
     try {
-      await apiClient.put(`/table-prefs/${type}`, payload, {
-        skipGlobalLoader: true,
-        silentError: true,
-      });
+      await apiClient.put(
+        `/table-prefs/${type}`,
+        {
+          columnOrder: nextOrder,
+          pinnedColumns: nextPinned,
+          hiddenColumns,
+        },
+        {
+          skipGlobalLoader: true,
+          silentError: true,
+        },
+      );
     } catch {}
   };
 
-  const togglePin = (colId) => {
-    const next = { ...pinned };
-    if (next[colId]) delete next[colId];
-    else next[colId] = "left";
-    savePrefs(columnOrder, next, columnVisibility);
+  const togglePin = (colId, side) => {
+    const nextPinned = { ...pinned };
+    if (!side) delete nextPinned[colId];
+    else nextPinned[colId] = side;
+    savePrefs(columnOrder, nextPinned, columnVisibility);
   };
 
   const handleSortChange = (field, dir) => {
@@ -177,11 +206,14 @@ export function ReportPage({ type, title, columns, defaultStage }) {
 
   const decoratedColumns = useMemo(
     () =>
-      columns.map((c) => ({
-        ...c,
-        id: c.accessorKey || c.id,
-        meta: { pinned: pinned[c.accessorKey || c.id] },
-      })),
+      columns.map((c) => {
+        const colId = c.accessorKey || c.id;
+        return {
+          ...c,
+          id: colId,
+          meta: { pinned: pinned[colId] || null },
+        };
+      }),
     [columns, pinned],
   );
 
@@ -211,8 +243,8 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         <div>
           <h1 className="text-2xl font-display font-semibold">{title}</h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Backend sorting • Drag columns to reorder • Hide/show & pin saved
-            automatically
+            Backend sorting • Drag columns to reorder • Hide/show &amp; pin
+            saved automatically
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -300,6 +332,7 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         onColumnOrderChange={(o) => savePrefs(o, pinned, columnVisibility)}
         columnVisibility={columnVisibility}
         onColumnVisibilityChange={(v) => savePrefs(columnOrder, pinned, v)}
+        pinnedColumns={pinned}
         onTogglePin={togglePin}
         sortField={sortField}
         sortDir={sortDir}
@@ -313,31 +346,6 @@ export function ReportPage({ type, title, columns, defaultStage }) {
           setPage(1);
         }}
       />
-
-      <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
-        <span>Total records: {meta.total}</span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="btn-ghost px-3 py-1.5 text-xs disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1 font-semibold text-[var(--text-primary)]">
-            Page {meta.page}
-          </span>
-          <button
-            type="button"
-            disabled={page * meta.limit >= meta.total}
-            onClick={() => setPage((p) => p + 1)}
-            className="btn-ghost px-3 py-1.5 text-xs disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
-      </div>
 
       <ImportExportModal
         open={ioOpen}

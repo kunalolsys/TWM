@@ -2,7 +2,13 @@ import { z } from "zod";
 export const createManualBillSchema = z.object({
   orderId: z.string().min(1),
   locationId: z.string().optional(),
-  customer: z.object({ name: z.string().optional(), phone: z.string().optional(), email: z.string().optional() }).optional(),
+  customer: z
+    .object({
+      name: z.string().optional(),
+      phone: z.string().optional(),
+      email: z.string().optional(),
+    })
+    .optional(),
   items: z.array(z.any()).min(1),
   advanceAmount: z.number().optional(),
   paidAmount: z.number().optional(),

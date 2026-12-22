@@ -21,7 +21,10 @@ const reconciliationRowSchema = new mongoose.Schema(
     person: String,
     source: String,
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 reconciliationRowSchema.index({ invoiceNo: 1, orderId: 1, source: 1 });
-export const ReconciliationRow = mongoose.model("ReconciliationRow", reconciliationRowSchema);
+export const ReconciliationRow = mongoose.model(
+  "ReconciliationRow",
+  reconciliationRowSchema,
+);

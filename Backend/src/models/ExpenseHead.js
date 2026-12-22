@@ -5,6 +5,6 @@ const expenseHeadSchema = new mongoose.Schema(
     code: { type: String, default: "" },
     isActive: { type: Boolean, default: true },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 export const ExpenseHead = mongoose.model("ExpenseHead", expenseHeadSchema);

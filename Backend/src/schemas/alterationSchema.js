@@ -5,7 +5,14 @@ export const createAlterationSchema = z.object({
   invoiceNo: z.string().optional(),
   receiptNo: z.string().optional(),
   tailorName: z.string().optional(),
-  customer: z.object({ name: z.string().optional(), phone: z.string().optional(), email: z.string().optional(), address: z.string().optional() }).optional(),
+  customer: z
+    .object({
+      name: z.string().optional(),
+      phone: z.string().optional(),
+      email: z.string().optional(),
+      address: z.string().optional(),
+    })
+    .optional(),
   balanceAmount: z.number().optional(),
   measurementDetails: z.string().optional(),
   items: z.array(z.any()).optional(),

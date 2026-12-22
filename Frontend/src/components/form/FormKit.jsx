@@ -45,15 +45,55 @@ const inputBaseCls =
   "w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/55 outline-none transition-all duration-150 focus:border-[#1b4332] dark:focus:border-[#52b788] focus:ring-4 focus:ring-[#1b4332]/10 dark:focus:ring-[#52b788]/15 hover:border-[#2d6a4f]/50";
 
 /** Standard themed input with optional icon & password visibility toggle */
+/** Standard themed input with optional icon, password toggle & strict positive-integer number guard */
 export function FormInput({
   icon: Icon,
   type = "text",
   className = "",
+  onKeyDown,
+  onChange,
+  onPaste,
   ...props
 }) {
   const [showPwd, setShowPwd] = useState(false);
   const isPwd = type === "password";
+  const isNum = type === "number";
   const resolvedType = isPwd ? (showPwd ? "text" : "password") : type;
+
+  const handleKeyDown = (e) => {
+    if (isNum && ["-", "+", "e", "E", "."].includes(e.key)) {
+      e.preventDefault();
+      return;
+    }
+    onKeyDown?.(e);
+  };
+
+  const handleChange = (e) => {
+    if (isNum) {
+      const cleaned = String(e.target.value || "").replace(/\D/g, "");
+      onChange?.({
+        ...e,
+        target: {
+          ...e.target,
+          name: props.name,
+          value: cleaned,
+        },
+      });
+      return;
+    }
+    onChange?.(e);
+  };
+
+  const handlePaste = (e) => {
+    if (isNum) {
+      const text = e.clipboardData.getData("text");
+      if (!/^\d+$/.test(text.trim())) {
+        e.preventDefault();
+        return;
+      }
+    }
+    onPaste?.(e);
+  };
 
   return (
     <div className="relative">
@@ -63,6 +103,12 @@ export function FormInput({
       <input
         {...props}
         type={resolvedType}
+        inputMode={isNum ? "numeric" : props.inputMode}
+        min={isNum ? (props.min ?? 0) : props.min}
+        step={isNum ? (props.step ?? 1) : props.step}
+        onKeyDown={handleKeyDown}
+        onChange={handleChange}
+        onPaste={handlePaste}
         className={`${inputBaseCls} ${Icon ? "pl-10" : ""} ${isPwd ? "pr-10" : ""} ${className}`}
       />
       {isPwd && (
@@ -473,7 +519,7 @@ export function FormSelect({
             transition={{ duration: 0.15 }}
             className="absolute z-40 mt-1.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-xl"
           >
-            {searchable && options.length > 4 && (
+            {searchable && (
               <div className="relative mb-1.5 px-1">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
                 <input

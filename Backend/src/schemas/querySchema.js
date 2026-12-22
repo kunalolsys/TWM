@@ -1,10 +1,30 @@
 import { z } from "zod";
 export const executeQuerySchema = z.object({
   resource: z.enum([
-    "users", "locations", "terms", "expense-heads", "table-prefs",
-    "manual-bills", "tailoring", "alterations", "gate-passes", "returns", "compare-bills",
+    "users",
+    "locations",
+    "terms",
+    "expense-heads",
+    "table-prefs",
+    "manual-bills",
+    "tailoring",
+    "alterations",
+    "gate-passes",
+    "returns",
+    "compare-bills",
   ]),
-  action: z.enum(["list", "get", "count", "distinct", "create", "update", "delete", "insertMany"]).default("list"),
+  action: z
+    .enum([
+      "list",
+      "get",
+      "count",
+      "distinct",
+      "create",
+      "update",
+      "delete",
+      "insertMany",
+    ])
+    .default("list"),
   id: z.string().optional(),
   doc: z.record(z.any()).optional(),
   docs: z.array(z.record(z.any())).optional(),

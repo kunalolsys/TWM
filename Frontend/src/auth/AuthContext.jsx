@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { apiClient, setAccessToken } from "../api/apiClient";
@@ -26,13 +27,17 @@ export function AuthProvider({ children }) {
     setAccessToken(null);
     setUser(null);
   }, []);
-
+  const refreshedRef = useRef(false);
   useEffect(() => {
     const onLogout = () => {
       setAccessToken(null);
       setUser(null);
     };
     window.addEventListener("auth:logout", onLogout);
+
+    if (refreshedRef.current)
+      return () => window.removeEventListener("auth:logout", onLogout);
+    refreshedRef.current = true;
 
     apiClient
       .post("/auth/refresh", {}, { skipGlobalLoader: true, silentError: true })

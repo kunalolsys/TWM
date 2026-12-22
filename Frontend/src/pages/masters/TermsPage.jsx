@@ -254,7 +254,7 @@ export function TermsPage() {
                 value={formik.values.kind}
                 onChange={formik.handleChange}
                 options={KIND_OPTIONS}
-                searchable={false}
+                searchable={true}
               />
             </FormField>
             <FormField

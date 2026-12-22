@@ -196,7 +196,7 @@ export function TailoringBookingPage() {
                 name="type"
                 value={formik.values.type}
                 onChange={formik.handleChange}
-                searchable={false}
+                searchable={true}
                 options={[
                   { value: "Trial And Delivery", label: "Trial And Delivery" },
                   { value: "Custom Tailoring", label: "Custom Tailoring" },
@@ -209,7 +209,7 @@ export function TailoringBookingPage() {
                 name="stage"
                 value={formik.values.stage}
                 onChange={formik.handleChange}
-                searchable={false}
+                searchable={true}
                 options={[
                   { value: "booked", label: "Booked" },
                   { value: "sent_to_tailor", label: "Sent to Tailor" },

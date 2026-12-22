@@ -8,7 +8,10 @@ const tablePreferenceSchema = new mongoose.Schema(
     pinnedColumns: { type: Map, of: String, default: {} },
     hiddenColumns: [{ type: String }],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 tablePreferenceSchema.index({ userId: 1, tableKey: 1 }, { unique: true });
-export const TablePreference = mongoose.model("TablePreference", tablePreferenceSchema);
+export const TablePreference = mongoose.model(
+  "TablePreference",
+  tablePreferenceSchema,
+);

@@ -38,14 +38,26 @@ export async function queryReport(type, reqQuery, locationScope, userId) {
       limit: Number(reqQuery.limit || 25),
     },
     locationScope,
-    userId
+    userId,
   );
 
   const rawRows = result.data || [];
   const rows =
     type === "order-items"
-      ? rawRows.flatMap((b) => (b.items || []).map((it) => ({ orderId: b.orderId, status: b.status, issueByHO: b.issueByHO, ...it })))
+      ? rawRows.flatMap((b) =>
+          (b.items || []).map((it) => ({
+            orderId: b.orderId,
+            status: b.status,
+            issueByHO: b.issueByHO,
+            ...it,
+          })),
+        )
       : rawRows;
 
-  return { rows, meta: result.meta, engine: result.engine, target: result.target };
+  return {
+    rows,
+    meta: result.meta,
+    engine: result.engine,
+    target: result.target,
+  };
 }

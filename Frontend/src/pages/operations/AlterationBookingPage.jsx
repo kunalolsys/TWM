@@ -180,7 +180,7 @@ export function AlterationBookingPage() {
                 name="stage"
                 value={formik.values.stage}
                 onChange={formik.handleChange}
-                searchable={false}
+                searchable={true}
                 options={[
                   { value: "booked", label: "Booked" },
                   { value: "altered", label: "Altered" },

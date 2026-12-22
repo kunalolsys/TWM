@@ -2,23 +2,50 @@ import { runQueryWithEnvMediator } from "../services/mediatorQueryService.js";
 
 export const listTerms = async (req, res) => {
   const filters = req.query.kind ? { kind: req.query.kind } : {};
-  const r = await runQueryWithEnvMediator({ resource: "terms", action: "list", filters, sortField: "name", sortDir: "asc", limit: 300 });
+  const r = await runQueryWithEnvMediator({
+    resource: "terms",
+    action: "list",
+    filters,
+    sortField: "name",
+    sortDir: "asc",
+    limit: 300,
+  });
   res.json({ ok: true, data: r.data, engine: r.engine, target: r.target });
 };
 export const getTerm = async (req, res) => {
-  const r = await runQueryWithEnvMediator({ resource: "terms", action: "get", id: req.params.id });
-  if (!r.data) return res.status(404).json({ ok: false, message: "Term not found" });
+  const r = await runQueryWithEnvMediator({
+    resource: "terms",
+    action: "get",
+    id: req.params.id,
+  });
+  if (!r.data)
+    return res.status(404).json({ ok: false, message: "Term not found" });
   res.json({ ok: true, data: r.data, engine: r.engine, target: r.target });
 };
 export const createTerm = async (req, res) => {
-  const r = await runQueryWithEnvMediator({ resource: "terms", action: "create", doc: req.body });
-  res.status(201).json({ ok: true, data: r.data, engine: r.engine, target: r.target });
+  const r = await runQueryWithEnvMediator({
+    resource: "terms",
+    action: "create",
+    doc: req.body,
+  });
+  res
+    .status(201)
+    .json({ ok: true, data: r.data, engine: r.engine, target: r.target });
 };
 export const updateTerm = async (req, res) => {
-  const r = await runQueryWithEnvMediator({ resource: "terms", action: "update", id: req.params.id, doc: req.body });
+  const r = await runQueryWithEnvMediator({
+    resource: "terms",
+    action: "update",
+    id: req.params.id,
+    doc: req.body,
+  });
   res.json({ ok: true, data: r.data, engine: r.engine, target: r.target });
 };
 export const deleteTerm = async (req, res) => {
-  const r = await runQueryWithEnvMediator({ resource: "terms", action: "delete", id: req.params.id });
+  const r = await runQueryWithEnvMediator({
+    resource: "terms",
+    action: "delete",
+    id: req.params.id,
+  });
   res.json({ ok: true, engine: r.engine, target: r.target });
 };
