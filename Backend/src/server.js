@@ -4,13 +4,22 @@ import helmet from "helmet";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import rateLimit from "express-rate-limit";
+import path from "path";
 import { env } from "./config/env.js";
 import { connectDb } from "./config/db.js";
 import apiRoutes from "./routes/index.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { sendFileResponse } from "./utils/fileDownload.js";
 
 const app = express();
-app.use(helmet());
+const AVATAR_DIR = path.resolve("uploads/avatars");
+
+// Allow frontend on another origin/port to render <img> from backend
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 app.use(cors({ origin: env.clientUrl, credentials: true }));
 app.use(cookieParser());
 app.use(express.json({ limit: "5mb" }));
@@ -24,6 +33,16 @@ app.get("/health", (_req, res) =>
     queryTarget: env.queryMediatorTarget,
   }),
 );
+
+// Public avatar route — MUST be before app.use("/api", apiRoutes) so auth middleware doesn't block <img>
+app.get("/api/users/avatar/:filename", (req, res) => {
+  sendFileResponse(res, {
+    dir: AVATAR_DIR,
+    filename: req.params.filename,
+    download: req.query.download === "true",
+  });
+});
+
 app.use("/api", apiRoutes);
 app.use(errorHandler);
 

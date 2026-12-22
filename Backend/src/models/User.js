@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 const { ObjectId } = mongoose.Schema.Types;
+
 const userSchema = new mongoose.Schema(
   {
     username: {
@@ -39,8 +40,13 @@ const userSchema = new mongoose.Schema(
     },
     refreshTokenHash: { type: String, default: "" },
     lastLoginAt: { type: Date, default: null },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: ObjectId, ref: "User", default: null },
   },
   { timestamps: true },
 );
-userSchema.index({ role: 1, status: 1, createdAt: -1 });
+
+userSchema.index({ isDeleted: 1, role: 1, status: 1, createdAt: -1 });
+
 export const User = mongoose.model("User", userSchema);

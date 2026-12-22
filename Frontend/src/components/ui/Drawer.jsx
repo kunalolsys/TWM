@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Layers } from "lucide-react";
 
@@ -8,9 +9,13 @@ export function Drawer({
   subtitle,
   icon: Icon = Layers,
   footer,
+  widthClass = "max-w-xl",
+  closeOnOverlayClick = true,
   children,
 }) {
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -18,7 +23,9 @@ export function Drawer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 !m-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
-          onClick={onClose}
+          onClick={() => {
+            if (closeOnOverlayClick) onClose?.();
+          }}
         >
           <motion.div
             initial={{ x: "100%" }}
@@ -26,7 +33,7 @@ export function Drawer({
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
             style={{ boxShadow: "var(--shadow-drawer)" }}
-            className="w-full max-w-xl bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] h-full flex flex-col"
+            className={`w-full ${widthClass} bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] h-full flex flex-col`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -74,6 +81,7 @@ export function Drawer({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

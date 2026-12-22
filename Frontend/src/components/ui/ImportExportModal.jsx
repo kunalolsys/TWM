@@ -52,7 +52,6 @@ function validateRows(rows = []) {
       });
       return;
     }
-    // Basic sanity checks for common numeric fields if present
     if (
       clean.price !== undefined &&
       clean.price !== "" &&
@@ -97,6 +96,7 @@ export function ImportExportModal({
   const [errorRows, setErrorRows] = useState([]);
   const [importedCount, setImportedCount] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
 
@@ -107,6 +107,26 @@ export function ImportExportModal({
     setErrorRows([]);
     setImportedCount(null);
     if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const handleClose = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    if (busy || exporting) return;
+    onClose?.();
+  };
+
+  const handleExportClick = async (e, fn) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (exporting || !fn) return;
+    setExporting(true);
+    try {
+      await fn();
+    } finally {
+      setExporting(false);
+      onClose?.();
+    }
   };
 
   const handleFile = async (file) => {
@@ -177,15 +197,18 @@ export function ImportExportModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.14 }}
+          style={{ pointerEvents: open ? "auto" : "none" }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
-          onClick={onClose}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) handleClose(e);
+          }}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            exit={{ opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ type: "spring", stiffness: 400, damping: 32 }}
             className="apex-card w-full max-w-xl overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -194,14 +217,15 @@ export function ImportExportModal({
               <h2 className="text-base font-display font-semibold">{title}</h2>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition"
+                aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Animated Tabs */}
+            {/* Clean CSS Tabs (no layoutId freeze) */}
             <div className="px-5 pt-3.5 flex gap-2 border-b border-[var(--border-hairline)] pb-3">
               {[
                 { key: "import", label: "Import File" },
@@ -210,25 +234,17 @@ export function ImportExportModal({
                 <button
                   key={t.key}
                   type="button"
-                  onClick={() => setTab(t.key)}
-                  className="relative px-4 py-1.5 rounded-full text-xs font-semibold transition"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setTab(t.key);
+                  }}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    tab === t.key
+                      ? "bg-[#1b4332] text-white shadow-sm"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  }`}
                 >
-                  {tab === t.key && (
-                    <motion.span
-                      layoutId="ioTabPill"
-                      transition={{
-                        type: "spring",
-                        stiffness: 420,
-                        damping: 30,
-                      }}
-                      className="absolute inset-0 rounded-full bg-[#1b4332]"
-                    />
-                  )}
-                  <span
-                    className={`relative z-10 ${tab === t.key ? "text-white" : "text-[var(--text-secondary)]"}`}
-                  >
-                    {t.label}
-                  </span>
+                  {t.label}
                 </button>
               ))}
             </div>
@@ -238,28 +254,28 @@ export function ImportExportModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      onExportCsv?.();
-                      onClose?.();
-                    }}
-                    className="apex-card p-5 text-left hover:border-[#1b4332] hover:-translate-y-0.5 transition-all space-y-2"
+                    disabled={exporting}
+                    onClick={(e) => handleExportClick(e, onExportCsv)}
+                    className="apex-card p-5 text-left hover:border-[#1b4332] hover:-translate-y-0.5 transition-all space-y-2 disabled:opacity-50"
                   >
                     <FileSpreadsheet className="w-6 h-6 text-[#1b4332] dark:text-[#52b788]" />
-                    <div className="text-sm font-semibold">Export CSV</div>
+                    <div className="text-sm font-semibold">
+                      {exporting ? "Exporting..." : "Export CSV"}
+                    </div>
                     <div className="text-[11px] text-[var(--text-secondary)]">
-                      Excel & spreadsheet compatible
+                      Excel &amp; spreadsheet compatible
                     </div>
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      onExportJson?.();
-                      onClose?.();
-                    }}
-                    className="apex-card p-5 text-left hover:border-[#b45309] hover:-translate-y-0.5 transition-all space-y-2"
+                    disabled={exporting}
+                    onClick={(e) => handleExportClick(e, onExportJson)}
+                    className="apex-card p-5 text-left hover:border-[#b45309] hover:-translate-y-0.5 transition-all space-y-2 disabled:opacity-50"
                   >
                     <FileJson className="w-6 h-6 text-[#b45309]" />
-                    <div className="text-sm font-semibold">Export JSON</div>
+                    <div className="text-sm font-semibold">
+                      {exporting ? "Exporting..." : "Export JSON"}
+                    </div>
                     <div className="text-[11px] text-[var(--text-secondary)]">
                       Structured API backup format
                     </div>
@@ -275,7 +291,7 @@ export function ImportExportModal({
                     onChange={(e) => handleFile(e.target.files?.[0])}
                   />
 
-                  {/* Clean Drag & Drop File Zone */}
+                  {/* Drag & Drop File Zone */}
                   <div
                     onClick={() => fileRef.current?.click()}
                     onDragOver={(e) => {
@@ -377,7 +393,7 @@ export function ImportExportModal({
                       <div className="max-h-24 overflow-y-auto text-[11px] text-[#92400e] dark:text-amber-200 space-y-1">
                         {errorRows.slice(0, 5).map((e, i) => (
                           <div key={i}>
-                            • Row {e.row}: {e.reason}
+                            - Row {e.row}: {e.reason}
                           </div>
                         ))}
                       </div>
@@ -396,7 +412,7 @@ export function ImportExportModal({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={onClose}
+                        onClick={handleClose}
                         className="btn-ghost px-4 py-2 text-xs"
                       >
                         Close

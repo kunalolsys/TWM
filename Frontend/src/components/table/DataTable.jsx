@@ -680,7 +680,7 @@ export function DataTable({
                         <td
                           key={cell.id}
                           style={sticky.style}
-                          className={`px-4 py-2.5 text-sm whitespace-nowrap border-b border-[var(--border-hairline)] ${
+                          className={`px-4 py-2.5 text-sm whitespace-nowrap border-b border-[var(--border-hairline)] overflow-hidden ${
                             pinned
                               ? "bg-[var(--bg-surface)] group-hover:bg-[#eef6f2] dark:group-hover:bg-[#1b4332]/25 " +
                                 sticky.className

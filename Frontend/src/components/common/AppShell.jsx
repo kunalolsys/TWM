@@ -348,7 +348,7 @@ export function AppShell({ theme, onToggleTheme }) {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
-        <header className="sticky top-0 z-20 h-16 bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky z-40 top-0 z-20 h-16 bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
