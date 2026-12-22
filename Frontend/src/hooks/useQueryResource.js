@@ -7,6 +7,7 @@ export function useQueryResource(url, params = {}, deps = []) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
+  const serializedParams = JSON.stringify(params || {});
 
   const fetchData = useCallback(async () => {
     if (!url) return;
@@ -16,16 +17,38 @@ export function useQueryResource(url, params = {}, deps = []) {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiClient.get(url, { params, signal: controller.signal, skipGlobalLoader: true });
-      setData(res.data || []);
-      if (res.meta) setMeta(res.meta);
+      const parsedParams = JSON.parse(serializedParams);
+      const res = await apiClient.get(url, {
+        params: parsedParams,
+        signal: controller.signal,
+        skipGlobalLoader: true,
+        silentError: true,
+      });
+      const rows = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+      setData(rows);
+      if (res?.meta) {
+        setMeta({
+          total: Number(res.meta.total ?? rows.length),
+          page: Number(res.meta.page ?? parsedParams.page ?? 1),
+          limit: Number(res.meta.limit ?? parsedParams.limit ?? 25),
+        });
+      } else {
+        setMeta({
+          total: rows.length,
+          page: Number(parsedParams.page || 1),
+          limit: Number(parsedParams.limit || 25),
+        });
+      }
     } catch (err) {
-      if (err.name !== "CanceledError") setError(err);
+      if (err?.code !== "ERR_CANCELED" && err?.name !== "CanceledError") {
+        setError(err);
+        setData([]);
+      }
     } finally {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, JSON.stringify(params), ...deps]);
+  }, [url, serializedParams, ...deps]);
 
   useEffect(() => {
     fetchData();

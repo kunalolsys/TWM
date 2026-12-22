@@ -3,16 +3,36 @@ import { toast } from "sonner";
 
 let accessToken = null;
 let refreshPromise = null;
+let activeBranchId = "all";
+try {
+  activeBranchId = localStorage.getItem("himaira_branch_id") || "all";
+} catch {
+  activeBranchId = "all";
+}
+
 const loadingListeners = new Set();
 let activeRequests = 0;
 
 export const setAccessToken = (token) => {
-  accessToken = token;
+  accessToken = token || null;
 };
 
-export const subscribeLoading = (listener) => {
-  loadingListeners.add(listener);
-  return () => loadingListeners.delete(listener);
+export const getAccessToken = () => accessToken;
+
+export const setActiveBranchId = (id) => {
+  activeBranchId = id || "all";
+  try {
+    localStorage.setItem("himaira_branch_id", activeBranchId);
+  } catch {
+    // ignore storage quota errors
+  }
+};
+
+export const getActiveBranchId = () => activeBranchId;
+
+export const subscribeLoading = (fn) => {
+  loadingListeners.add(fn);
+  return () => loadingListeners.delete(fn);
 };
 
 const emitLoading = () => {
@@ -20,8 +40,10 @@ const emitLoading = () => {
   loadingListeners.forEach((fn) => fn(busy));
 };
 
+export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  baseURL: API_BASE_URL,
   withCredentials: true,
   timeout: 20000,
 });
@@ -31,17 +53,24 @@ apiClient.interceptors.request.use((config) => {
     activeRequests += 1;
     emitLoading();
   }
+  config.headers = config.headers || {};
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  if (activeBranchId && activeBranchId !== "all" && !config.disableBranchScope) {
+    config.params = { ...(config.params || {}), locationId: activeBranchId };
   }
   return config;
 });
 
 apiClient.interceptors.response.use(
   (response) => {
-    if (!response.config.skipGlobalLoader) {
+    if (!response.config?.skipGlobalLoader) {
       activeRequests = Math.max(0, activeRequests - 1);
       emitLoading();
+    }
+    if (response.config?.responseType === "blob") {
+      return response.data;
     }
     return response.data;
   },
@@ -52,31 +81,52 @@ apiClient.interceptors.response.use(
       emitLoading();
     }
 
+    if (error.code === "ERR_CANCELED" || error.name === "CanceledError") {
+      return Promise.reject(error);
+    }
+
     const status = error.response?.status;
-    if (status === 401 && !cfg._retry && !cfg.url?.includes("/auth/refresh")) {
+    if (status === 401 && !cfg._retry && !String(cfg.url || "").includes("/auth/refresh") && !String(cfg.url || "").includes("/auth/login")) {
       cfg._retry = true;
       refreshPromise =
         refreshPromise ||
         apiClient
           .post("/auth/refresh", {}, { skipGlobalLoader: true, silentError: true })
           .then((r) => {
-            setAccessToken(r.data.accessToken);
-            return r.data.accessToken;
+            const next = r?.data?.accessToken || r?.accessToken || null;
+            setAccessToken(next);
+            return next;
           })
           .finally(() => {
             refreshPromise = null;
           });
+
       try {
         const nextToken = await refreshPromise;
-        cfg.headers.Authorization = `Bearer ${nextToken}`;
-        return apiClient(cfg);
+        if (nextToken) {
+          cfg.headers = { ...(cfg.headers || {}), Authorization: `Bearer ${nextToken}` };
+          return apiClient(cfg);
+        }
       } catch {
         window.dispatchEvent(new Event("auth:logout"));
       }
     }
 
-    const message = error.response?.data?.message || error.message || "Request failed";
-    if (!cfg.silentError) toast.error(message);
-    return Promise.reject({ status, message, code: error.response?.data?.code || "API_ERROR" });
+    const message =
+      error.response?.data?.message ||
+      error.response?.data?.error ||
+      error.message ||
+      "Request failed";
+
+    if (!cfg.silentError) {
+      toast.error(message);
+    }
+
+    return Promise.reject({
+      status,
+      message,
+      name: error.name,
+      code: error.response?.data?.code || "API_ERROR",
+    });
   }
 );

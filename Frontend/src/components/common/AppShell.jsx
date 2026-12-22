@@ -1,190 +1,403 @@
-import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Sun, Moon, Search, Bell, Menu, LogOut, Sparkles, ChevronDown } from "lucide-react";
+import {
+  ChevronDown,
+  Search,
+  Plus,
+  Sun,
+  Moon,
+  LogOut,
+  Menu,
+  X,
+  Leaf,
+  PanelLeftClose,
+  PanelLeftOpen,
+  FilePlus2,
+  Scissors,
+  Wand2,
+  Truck,
+  QrCode,
+  Bell,
+} from "lucide-react";
+import { SIDEBAR_GROUPS } from "../../config/routesConfig";
 import { useAuth } from "../../auth/AuthContext";
-import { NAV_GROUPS } from "../../config/routesConfig";
+import { apiClient, getActiveBranchId, setActiveBranchId } from "../../api/apiClient";
+import { CommandPalette } from "./CommandPalette";
+import { FormSelect } from "../form/FormKit";
+
+const QUICK_CREATE = [
+  { label: "New Manual Bill", path: "/billing/new", icon: FilePlus2 },
+  { label: "Tailoring Booking", path: "/tailoring/new", icon: Scissors },
+  { label: "Alteration Booking", path: "/alteration/new", icon: Wand2 },
+  { label: "Issue Gate Pass", path: "/gate-passes/new", icon: Truck },
+  { label: "Scan Return", path: "/returns/scan", icon: QrCode },
+];
 
 export function AppShell({ theme, onToggleTheme }) {
   const { user, can, logout } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [profileOpen, setProfileOpen] = useState(false);
 
-  const handleLogout = async () => {
-    await logout();
-    navigate("/login", { replace: true });
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [openAccordions, setOpenAccordions] = useState({
+    finance: true,
+    inventory: true,
+    manufacturing: true,
+  });
+  const [branches, setBranches] = useState([]);
+  const [branchId, setBranchId] = useState(getActiveBranchId());
+  const [branchTick, setBranchTick] = useState(0);
+
+  useEffect(() => {
+    apiClient
+      .get("/locations", { skipGlobalLoader: true, silentError: true })
+      .then((r) => setBranches(Array.isArray(r?.data) ? r.data : []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const toggleAccordion = (key) => {
+    if (collapsed) {
+      setCollapsed(false);
+      setOpenAccordions((p) => ({ ...p, [key]: true }));
+      return;
+    }
+    setOpenAccordions((p) => ({ ...p, [key]: !p[key] }));
   };
 
-  const SidebarBody = () => (
-    <aside className="w-64 shrink-0 bg-[var(--bg-sidebar)] text-slate-200 flex flex-col min-h-screen border-r border-white/10">
-      <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-teal-400 grid place-items-center text-white">
-            <Sparkles className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="font-display font-bold tracking-tight text-sm text-white">HIMAIRA</div>
-            <div className="text-[10px] text-slate-400 uppercase tracking-widest">ERP Suite</div>
-          </div>
+  const branchOptions = [
+    { value: "all", label: "All Branches (HQ)" },
+    ...branches.map((b) => ({ value: b._id, label: b.name })),
+  ];
+
+  const renderSidebar = (isMobile = false) => (
+    <div className="flex flex-col h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-hairline)] select-none">
+      {/* Brand Header */}
+      <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-hairline)] shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-[#1b4332] text-[#f8f7f3] grid place-items-center shrink-0">
+            <Leaf className="w-4 h-4" />
+          </span>
+          {(!collapsed || isMobile) && (
+            <div className="leading-none min-w-0">
+              <div className="font-display font-bold text-[15px] truncate">HIMAIRA</div>
+              <div className="text-[10px] tracking-widest uppercase text-[var(--text-secondary)] mt-0.5 truncate">
+                Atelier ERP v10
+              </div>
+            </div>
+          )}
         </div>
-        <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-medium">
-          {user?.role}
-        </span>
+        {isMobile ? (
+          <button type="button" onClick={() => setMobileOpen(false)} className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]">
+            <X className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
+        )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {NAV_GROUPS.map((group) => {
-          const items = group.items.filter(
-            (it) => can(it.perm) && it.label.toLowerCase().includes(search.toLowerCase())
-          );
-          if (!items.length) return null;
-          return (
-            <div key={group.label}>
-              <div className="px-2.5 mb-1.5 text-[10px] font-semibold tracking-widest text-slate-400">
-                {group.label}
+      {/* Collapsible Accordion Menu */}
+      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+        {SIDEBAR_GROUPS.map((group) => (
+          <div key={group.header} className="space-y-1">
+            {(!collapsed || isMobile) && (
+              <div className="px-2.5 text-[10px] font-bold tracking-widest uppercase text-[var(--text-secondary)]/80">
+                {group.header}
               </div>
-              <div className="space-y-0.5">
-                {items.map((it) => (
+            )}
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              if (item.path) {
+                if (item.perm && !can(item.perm)) return null;
+                return (
                   <NavLink
-                    key={it.path}
-                    to={it.path}
-                    end={it.path === "/"}
+                    key={item.path}
+                    to={item.path}
+                    end={item.path === "/"}
                     onClick={() => setMobileOpen(false)}
+                    title={collapsed && !isMobile ? item.label : undefined}
                     className={({ isActive }) =>
-                      `block px-3 py-2 rounded-xl text-xs font-medium transition ${
+                      `flex items-center ${
+                        collapsed && !isMobile ? "justify-center px-2" : "gap-2.5 px-3"
+                      } py-2.5 rounded-xl text-[13px] font-semibold transition-colors ${
                         isActive
-                          ? "bg-[var(--bg-sidebar-active)] text-white shadow-xs"
-                          : "text-slate-400 hover:bg-[var(--bg-sidebar-hover)] hover:text-slate-100"
+                          ? "bg-[#1b4332] text-[#f8f7f3]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                       }`
                     }
                   >
-                    {it.label}
+                    {Icon && <Icon className="w-4 h-4 shrink-0" />}
+                    {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
                   </NavLink>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+                );
+              }
+
+              const children = (item.children || []).filter((c) => can(c.perm));
+              if (!children.length) return null;
+              const isOpen = (!collapsed || isMobile) && (openAccordions[item.key] ?? !!item.defaultOpen);
+              const anyActive = children.some((c) => c.path === location.pathname);
+
+              return (
+                <div key={item.key} className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleAccordion(item.key)}
+                    title={collapsed && !isMobile ? item.label : undefined}
+                    className={`w-full flex items-center ${
+                      collapsed && !isMobile ? "justify-center px-2" : "justify-between px-3"
+                    } py-2 rounded-xl text-[13px] font-medium transition-colors ${
+                      anyActive
+                        ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      {Icon && <Icon className="w-4 h-4 shrink-0" />}
+                      {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {(!collapsed || isMobile) && (
+                      <motion.span animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.18 }} className="shrink-0">
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      </motion.span>
+                    )}
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="ml-5 pl-3 border-l border-[var(--border-hairline)] space-y-0.5 py-1">
+                          {children.map((c) => (
+                            <NavLink
+                              key={c.path}
+                              to={c.path}
+                              onClick={() => setMobileOpen(false)}
+                              className={({ isActive }) =>
+                                `block px-2.5 py-1.5 rounded-lg text-[12px] transition-colors ${
+                                  isActive
+                                    ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold"
+                                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                                }`
+                              }
+                            >
+                              {c.label}
+                            </NavLink>
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      <div className="p-3 border-t border-white/10 relative">
-        <button
-          type="button"
-          onClick={() => setProfileOpen((o) => !o)}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition text-left"
-        >
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-white truncate">{user?.username}</div>
-            <div className="text-[10px] text-slate-400 truncate">{user?.email || "ERP Account"}</div>
+      {/* Bottom Profile Card */}
+      <div className="p-3 border-t border-[var(--border-hairline)] shrink-0">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--bg-subtle)]/80">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-[#1b4332] text-white text-xs font-bold grid place-items-center shrink-0">
+              {(user?.username || "U")[0].toUpperCase()}
+            </div>
+            {(!collapsed || isMobile) && (
+              <div className="min-w-0">
+                <div className="text-xs font-semibold truncate">{user?.username || "Admin"}</div>
+                <div className="text-[10px] text-[#2d6a4f] dark:text-[#52b788] capitalize truncate">
+                  {user?.role || "superadmin"} • Online
+                </div>
+              </div>
+            )}
           </div>
-          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-        </button>
-
-        <AnimatePresence>
-          {profileOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              className="mt-2 rounded-xl bg-[#191e29] border border-white/10 p-1.5"
-            >
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-rose-300 hover:bg-rose-500/15 transition"
-              >
-                <LogOut className="w-3.5 h-3.5" /> Sign out
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              navigate("/login", { replace: true });
+            }}
+            className="p-1.5 rounded-lg hover:bg-rose-50 hover:text-rose-600 transition shrink-0"
+            title="Sign out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
-    </aside>
+    </div>
   );
 
   return (
-    <div className="flex min-h-screen">
-      <div className="hidden lg:block">
-        <SidebarBody />
-      </div>
+    <div className="h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden">
+      {/* Desktop Collapsible Sidebar */}
+      <motion.aside
+        initial={false}
+        animate={{ width: collapsed ? 76 : 264 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="hidden md:block shrink-0 sticky top-0 h-screen z-30"
+      >
+        {renderSidebar(false)}
+      </motion.aside>
 
+      {/* Mobile Drawer Sidebar */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 lg:hidden flex bg-black/55"
+            className="fixed inset-0 z-50 md:hidden flex bg-black/40"
+            onClick={() => setMobileOpen(false)}
           >
-            <SidebarBody />
-            <div className="flex-1" onClick={() => setMobileOpen(false)} />
+            <motion.div
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.22 }}
+              className="w-[264px] h-full"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {renderSidebar(true)}
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/88 backdrop-blur flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-1 max-w-lg">
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
+        <header className="sticky top-0 z-20 h-16 bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]"
+              className="md:hidden p-2 rounded-xl border border-[var(--border-hairline)]"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search modules, queues, reports, masters..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl text-xs border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] transition"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
             <button
               type="button"
-              className="relative p-2.5 rounded-xl border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] transition"
-              title="Alerts"
+              onClick={() => setCmdOpen(true)}
+              className="flex items-center justify-between gap-4 w-48 sm:w-72 px-3.5 py-2 rounded-xl bg-[var(--bg-subtle)]/80 border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:border-[#2d6a4f] transition"
             >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-500" />
+              <span className="flex items-center gap-2 truncate">
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Search modules...</span>
+              </span>
+              <kbd className="hidden sm:inline px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[10px] font-semibold">
+                ⌘K
+              </kbd>
             </button>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden lg:block w-48">
+              <FormSelect
+                value={branchId}
+                options={branchOptions}
+                searchable={false}
+                onChange={(e) => {
+                  setBranchId(e.target.value);
+                  setActiveBranchId(e.target.value);
+                  setBranchTick((t) => t + 1);
+                }}
+              />
+            </div>
+
+            <div className="relative">
+              <button type="button" onClick={() => setQuickOpen((o) => !o)} className="btn-pine px-3.5 py-2 text-xs whitespace-nowrap">
+                <Plus className="w-3.5 h-3.5" /> Create
+              </button>
+              <AnimatePresence>
+                {quickOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    className="absolute right-0 mt-2 w-52 apex-card p-1.5 z-40 shadow-xl"
+                  >
+                    {QUICK_CREATE.map((q) => {
+                      const QIcon = q.icon;
+                      return (
+                        <button
+                          key={q.path}
+                          type="button"
+                          onClick={() => {
+                            setQuickOpen(false);
+                            navigate(q.path);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--bg-subtle)] transition text-left"
+                        >
+                          <QIcon className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />
+                          <span>{q.label}</span>
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <button
               type="button"
               onClick={onToggleTheme}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] text-xs font-medium transition"
-              title="Toggle light / dark theme"
+              className="p-2 rounded-xl border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] transition"
+              title="Toggle theme"
             >
-              {theme === "dark" ? (
-                <>
-                  <Sun className="w-4 h-4 text-amber-400" />
-                  <span className="hidden sm:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-4 h-4 text-slate-700" />
-                  <span className="hidden sm:inline">Dark</span>
-                </>
-              )}
+              {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate("/reports/compare-bills")}
+              className="relative p-2 rounded-xl border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] transition"
+              title="Alerts"
+            >
+              <Bell className="w-4 h-4" />
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#b45309] text-white text-[10px] font-bold grid place-items-center">
+                2
+              </span>
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1480px] w-full mx-auto">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5 max-w-[1440px] w-full mx-auto">
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            key={location.pathname}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: 0.18 }}
           >
-            <Outlet />
+            <Outlet context={{ branchTick, branchId }} />
           </motion.div>
         </main>
       </div>
+
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>
   );
 }

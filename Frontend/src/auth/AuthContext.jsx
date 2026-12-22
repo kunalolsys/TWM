@@ -11,7 +11,7 @@ export function AuthProvider({ children }) {
     try {
       await apiClient.post("/auth/logout", {}, { skipGlobalLoader: true, silentError: true });
     } catch {
-      // ignore network errors on logout
+      // ignore network error on logout
     }
     setAccessToken(null);
     setUser(null);
@@ -27,10 +27,14 @@ export function AuthProvider({ children }) {
     apiClient
       .post("/auth/refresh", {}, { skipGlobalLoader: true, silentError: true })
       .then((res) => {
-        setAccessToken(res.data.accessToken);
+        const token = res?.data?.accessToken || res?.accessToken || null;
+        if (!token) throw new Error("No session");
+        setAccessToken(token);
         return apiClient.get("/auth/me", { skipGlobalLoader: true, silentError: true });
       })
-      .then((me) => setUser(me.data.user))
+      .then((me) => {
+        setUser(me?.data?.user || me?.user || null);
+      })
       .catch(() => {
         setAccessToken(null);
         setUser(null);
@@ -42,16 +46,28 @@ export function AuthProvider({ children }) {
 
   const login = async (credentials) => {
     const res = await apiClient.post("/auth/login", credentials);
-    setAccessToken(res.data.accessToken);
+    const token = res?.data?.accessToken || res?.accessToken || null;
+    setAccessToken(token);
+    const inlineUser = res?.data?.user || res?.user || null;
+    if (inlineUser && Array.isArray(inlineUser.effectivePerms)) {
+      setUser(inlineUser);
+      return inlineUser;
+    }
     const me = await apiClient.get("/auth/me", { skipGlobalLoader: true });
-    setUser(me.data.user);
-    return me.data.user;
+    const nextUser = me?.data?.user || me?.user || inlineUser;
+    setUser(nextUser);
+    return nextUser;
   };
 
-  const can = (perm) => {
-    const perms = user?.effectivePerms || [];
-    return !perm || perms.includes("*") || perms.includes(perm);
-  };
+  const can = useCallback(
+    (perm) => {
+      if (!perm) return true;
+      if (user?.role === "superadmin" || user?.role === "admin") return true;
+      const perms = Array.isArray(user?.effectivePerms) ? user.effectivePerms : [];
+      return perms.includes("*") || perms.includes(perm);
+    },
+    [user]
+  );
 
   return (
     <AuthContext.Provider value={{ user, booting, login, logout, can }}>

@@ -1,6 +1,7 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { useTheme } from "./hooks/useTheme";
+import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { AppWrapper } from "./components/common/AppWrapper";
 import { ProtectedRoute } from "./components/common/ProtectedRoute";
 import { AppShell } from "./components/common/AppShell";
@@ -16,6 +17,9 @@ import { TermsPage } from "./pages/masters/TermsPage";
 import { ExpenseHeadsPage } from "./pages/masters/ExpenseHeadsPage";
 import { UsersPage } from "./pages/users/UsersPage";
 import { ReportPage } from "./pages/reports/ReportPage";
+import { MediatorConsolePage } from "./pages/system/MediatorConsolePage";
+import { NotFoundPage } from "./pages/system/NotFoundPage";
+import { UnauthorizedPage } from "./pages/system/UnauthorizedPage";
 import {
   BILL_COLS,
   TAILORING_COLS,
@@ -33,35 +37,79 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <AppWrapper theme={theme}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} />}>
-                <Route index element={<OverviewPage />} />
-                <Route path="/billing/new" element={<ManualBillPage />} />
-                <Route path="/tailoring/new" element={<TailoringBookingPage />} />
-                <Route path="/alteration/new" element={<AlterationBookingPage />} />
-                <Route path="/gate-passes/new" element={<GatePassPage />} />
-                <Route path="/returns/scan" element={<ReturnScanPage />} />
-                <Route path="/tailoring/queues/:stage" element={<ReportPage type="tailoring" title="Tailoring Queue" columns={TAILORING_COLS} />} />
-                <Route path="/alteration/queues/:stage" element={<ReportPage type="alterations" title="Alteration Queue" columns={ALTERATION_COLS} />} />
-                <Route path="/gate-passes/items" element={<ReportPage type="gate-passes" title="Gate Pass Items" columns={GATEPASS_COLS} />} />
-                <Route path="/reports/manual-bills" element={<ReportPage type="manual-bills" title="Manual Bill Report" columns={BILL_COLS} />} />
-                <Route path="/reports/order-items" element={<ReportPage type="order-items" title="Order Items Report" columns={ORDER_ITEM_COLS} />} />
-                <Route path="/reports/tailoring" element={<ReportPage type="tailoring" title="Tailoring Report" columns={TAILORING_COLS} />} />
-                <Route path="/reports/alterations" element={<ReportPage type="alterations" title="Alteration Report" columns={ALTERATION_COLS} />} />
-                <Route path="/reports/gate-passes" element={<ReportPage type="gate-passes" title="Gate Pass Report" columns={GATEPASS_COLS} />} />
-                <Route path="/reports/returns" element={<ReportPage type="returns" title="Return Article List" columns={RETURN_COLS} />} />
-                <Route path="/reports/compare-bills" element={<ReportPage type="compare-bills" title="Compare Bill Report" columns={COMPARE_COLS} />} />
-                <Route path="/masters/addresses" element={<AddressesPage />} />
-                <Route path="/masters/terms" element={<TermsPage />} />
-                <Route path="/masters/expense-heads" element={<ExpenseHeadsPage />} />
-                <Route path="/users" element={<UsersPage />} />
+        <ErrorBoundary>
+          <AppWrapper theme={theme}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<ProtectedRoute />}>
+                <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} />}>
+                  <Route index element={<OverviewPage />} />
+
+                  {/* Operations */}
+                  <Route path="/billing/new" element={<ManualBillPage />} />
+                  <Route path="/tailoring/new" element={<TailoringBookingPage />} />
+                  <Route path="/alteration/new" element={<AlterationBookingPage />} />
+                  <Route path="/gate-passes/new" element={<GatePassPage />} />
+                  <Route path="/returns/scan" element={<ReturnScanPage />} />
+
+                  {/* Stage Queues */}
+                  <Route
+                    path="/tailoring/queues/:stage"
+                    element={<ReportPage type="tailoring" title="Tailoring Studio Queue" columns={TAILORING_COLS} />}
+                  />
+                  <Route
+                    path="/alteration/queues/:stage"
+                    element={<ReportPage type="alterations" title="Alteration Hub Queue" columns={ALTERATION_COLS} />}
+                  />
+                  <Route
+                    path="/gate-passes/items"
+                    element={<ReportPage type="gate-passes" title="Gate Pass Items & Dispatch" columns={GATEPASS_COLS} />}
+                  />
+
+                  {/* Analytics & Reports */}
+                  <Route
+                    path="/reports/manual-bills"
+                    element={<ReportPage type="manual-bills" title="Manual Bill Report" columns={BILL_COLS} />}
+                  />
+                  <Route
+                    path="/reports/order-items"
+                    element={<ReportPage type="order-items" title="Order Items Report" columns={ORDER_ITEM_COLS} />}
+                  />
+                  <Route
+                    path="/reports/tailoring"
+                    element={<ReportPage type="tailoring" title="Tailoring Studio Report" columns={TAILORING_COLS} />}
+                  />
+                  <Route
+                    path="/reports/alterations"
+                    element={<ReportPage type="alterations" title="Alteration Hub Report" columns={ALTERATION_COLS} />}
+                  />
+                  <Route
+                    path="/reports/gate-passes"
+                    element={<ReportPage type="gate-passes" title="Gate Pass Report" columns={GATEPASS_COLS} />}
+                  />
+                  <Route
+                    path="/reports/returns"
+                    element={<ReportPage type="returns" title="Return Article Register" columns={RETURN_COLS} />}
+                  />
+                  <Route
+                    path="/reports/compare-bills"
+                    element={<ReportPage type="compare-bills" title="Compare Bill Reconciliation" columns={COMPARE_COLS} />}
+                  />
+
+                  {/* Masters, Users & Mediator */}
+                  <Route path="/masters/addresses" element={<AddressesPage />} />
+                  <Route path="/masters/terms" element={<TermsPage />} />
+                  <Route path="/masters/expense-heads" element={<ExpenseHeadsPage />} />
+                  <Route path="/users" element={<UsersPage />} />
+                  <Route path="/system/mediator" element={<MediatorConsolePage />} />
+
+                  <Route path="/unauthorized" element={<UnauthorizedPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Route>
               </Route>
-            </Route>
-          </Routes>
-        </AppWrapper>
+            </Routes>
+          </AppWrapper>
+        </ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   );
