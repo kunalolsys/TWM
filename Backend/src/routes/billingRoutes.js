@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -15,27 +16,27 @@ import {
 } from "../controllers/billingController.js";
 
 const router = Router();
-router.get("/", authorizePermission(PERMISSIONS.BILLING_READ), listManualBills);
+router.get("/", authorizePermission(PERMISSIONS.BILLING_READ), asyncHandler(listManualBills));
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.BILLING_READ),
-  getManualBill,
+  asyncHandler(getManualBill),
 );
 router.post(
   "/",
   authorizePermission(PERMISSIONS.BILLING_CREATE),
   validateBody(createManualBillSchema),
-  createManualBill,
+  asyncHandler(createManualBill),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.BILLING_CREATE),
   validateBody(updateManualBillSchema),
-  updateManualBill,
+  asyncHandler(updateManualBill),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.BILLING_CREATE),
-  deleteManualBill,
+  asyncHandler(deleteManualBill),
 );
 export default router;

@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -20,34 +21,34 @@ const router = Router();
 router.get(
   "/",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
-  listTailoring,
+  asyncHandler(listTailoring),
 );
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
-  getTailoring,
+  asyncHandler(getTailoring),
 );
 router.post(
   "/",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
   validateBody(createTailoringSchema),
-  createTailoring,
+  asyncHandler(createTailoring),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
   validateBody(updateTailoringSchema),
-  updateTailoring,
+  asyncHandler(updateTailoring),
 );
 router.patch(
   "/:id/stage",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
   validateBody(updateTailoringStageSchema),
-  updateTailoringStage,
+  asyncHandler(updateTailoringStage),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
-  deleteTailoring,
+  asyncHandler(deleteTailoring),
 );
 export default router;

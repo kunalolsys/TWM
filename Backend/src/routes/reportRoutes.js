@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -21,39 +22,39 @@ const router = Router();
 router.get(
   "/dashboard/summary",
   authorizePermission(PERMISSIONS.DASHBOARD_VIEW),
-  dashboardSummary,
+  asyncHandler(dashboardSummary),
 );
 router.post(
   "/query",
   authorizePermission(PERMISSIONS.REPORTS_VIEW),
   validateBody(executeQuerySchema),
-  executeQueryApi,
+  asyncHandler(executeQueryApi),
 );
 router.get(
   "/reports/compare-bills",
   authorizePermission(PERMISSIONS.COMPARE_BILLS_VIEW),
-  listCompareBills,
+  asyncHandler(listCompareBills),
 );
 router.post(
   "/reports/compare-bills/import",
   authorizePermission(PERMISSIONS.COMPARE_BILLS_VIEW),
   validateBody(importReconciliationSchema),
-  importCompareBills,
+  asyncHandler(importCompareBills),
 );
 router.patch(
   "/reports/compare-bills/:id",
   authorizePermission(PERMISSIONS.COMPARE_BILLS_VIEW),
   validateBody(updateReconciliationSchema),
-  updateCompareBill,
+  asyncHandler(updateCompareBill),
 );
 router.delete(
   "/reports/compare-bills/:id",
   authorizePermission(PERMISSIONS.COMPARE_BILLS_VIEW),
-  deleteCompareBill,
+  asyncHandler(deleteCompareBill),
 );
 router.get(
   "/reports/:type",
   authorizePermission(PERMISSIONS.REPORTS_VIEW),
-  getReport,
+  asyncHandler(getReport),
 );
 export default router;

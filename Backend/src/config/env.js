@@ -5,6 +5,8 @@ export const env = {
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || "dev_access_secret",
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || "dev_refresh_secret",
+  useMediator:
+    String(process.env.USE_MEDIATOR || "false").toLowerCase() === "true",
   queryMediatorUrl:
     process.env.QUERY_MEDIATOR_URL || "http://localhost:4000/mediate",
   queryMediatorPolicyUrl:

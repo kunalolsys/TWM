@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -15,23 +16,23 @@ import {
 } from "../controllers/returnController.js";
 
 const router = Router();
-router.get("/", authorizePermission(PERMISSIONS.RETURNS_MANAGE), listReturns);
-router.get("/:id", authorizePermission(PERMISSIONS.RETURNS_MANAGE), getReturn);
+router.get("/", authorizePermission(PERMISSIONS.RETURNS_MANAGE), asyncHandler(listReturns));
+router.get("/:id", authorizePermission(PERMISSIONS.RETURNS_MANAGE), asyncHandler(getReturn));
 router.post(
   "/scan",
   authorizePermission(PERMISSIONS.RETURNS_MANAGE),
   validateBody(scanReturnSchema),
-  scanReturn,
+  asyncHandler(scanReturn),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.RETURNS_MANAGE),
   validateBody(updateReturnSchema),
-  updateReturn,
+  asyncHandler(updateReturn),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.RETURNS_MANAGE),
-  deleteReturn,
+  asyncHandler(deleteReturn),
 );
 export default router;

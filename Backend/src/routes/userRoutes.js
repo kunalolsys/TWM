@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { authorizePermission } from "../middleware/authorizePermission.js";
 import { validateBody } from "../middleware/validateBody.js";
@@ -17,16 +18,16 @@ import {
 
 const router = Router();
 
-router.get("/avatar/:filename", getUserAvatar);
-router.get("/", authorizePermission("users", "read"), listUsers);
-router.get("/:id", authorizePermission("users", "read"), getUser);
+router.get("/avatar/:filename", asyncHandler(getUserAvatar));
+router.get("/", authorizePermission("users", "read"), asyncHandler(listUsers));
+router.get("/:id", authorizePermission("users", "read"), asyncHandler(getUser));
 router.post(
   "/",
   authorizePermission("users", "create"),
   uploadAvatarMulter,
   compressAndSaveAvatar,
   validateBody(createUserSchema),
-  createUser,
+  asyncHandler(createUser),
 );
 router.patch(
   "/:id",
@@ -34,8 +35,8 @@ router.patch(
   uploadAvatarMulter,
   compressAndSaveAvatar,
   validateBody(updateUserSchema),
-  updateUser,
+  asyncHandler(updateUser),
 );
-router.delete("/:id", authorizePermission("users", "delete"), deleteUser);
+router.delete("/:id", authorizePermission("users", "delete"), asyncHandler(deleteUser));
 
 export default router;

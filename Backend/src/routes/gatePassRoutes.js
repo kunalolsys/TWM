@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -19,33 +20,33 @@ const router = Router();
 router.get(
   "/",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
-  listGatePasses,
+  asyncHandler(listGatePasses),
 );
 router.get(
   "/items",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
-  listGatePassItems,
+  asyncHandler(listGatePassItems),
 );
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
-  getGatePass,
+  asyncHandler(getGatePass),
 );
 router.post(
   "/",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
   validateBody(createGatePassSchema),
-  createGatePass,
+  asyncHandler(createGatePass),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
   validateBody(updateGatePassSchema),
-  updateGatePass,
+  asyncHandler(updateGatePass),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
-  deleteGatePass,
+  asyncHandler(deleteGatePass),
 );
 export default router;

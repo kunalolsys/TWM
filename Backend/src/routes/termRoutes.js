@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -12,23 +13,23 @@ import {
 } from "../controllers/termController.js";
 
 const router = Router();
-router.get("/", authorizePermission(PERMISSIONS.MASTERS_MANAGE), listTerms);
-router.get("/:id", authorizePermission(PERMISSIONS.MASTERS_MANAGE), getTerm);
+router.get("/", authorizePermission(PERMISSIONS.MASTERS_MANAGE), asyncHandler(listTerms));
+router.get("/:id", authorizePermission(PERMISSIONS.MASTERS_MANAGE), asyncHandler(getTerm));
 router.post(
   "/",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   validateBody(createTermSchema),
-  createTerm,
+  asyncHandler(createTerm),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   validateBody(updateTermSchema),
-  updateTerm,
+  asyncHandler(updateTerm),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
-  deleteTerm,
+  asyncHandler(deleteTerm),
 );
 export default router;

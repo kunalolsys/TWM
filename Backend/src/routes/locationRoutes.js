@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -17,33 +18,33 @@ import {
 } from "../controllers/locationController.js";
 
 const router = Router();
-router.get("/", authorizePermission(PERMISSIONS.MASTERS_MANAGE), listLocations);
+router.get("/", authorizePermission(PERMISSIONS.MASTERS_MANAGE), asyncHandler(listLocations));
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
-  getLocation,
+  asyncHandler(getLocation),
 );
 router.post(
   "/",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   validateBody(createLocationSchema),
-  createLocation,
+  asyncHandler(createLocation),
 );
 router.patch(
   "/reorder",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   validateBody(reorderLocationsSchema),
-  reorderLocations,
+  asyncHandler(reorderLocations),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   validateBody(updateLocationSchema),
-  updateLocation,
+  asyncHandler(updateLocation),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
-  deleteLocation,
+  asyncHandler(deleteLocation),
 );
 export default router;

@@ -33,6 +33,60 @@ const SCOPED_RESOURCES = new Set([
   "returns",
 ]);
 
+function buildDirectFilter(filters = {}, search = "", Model = null) {
+  const mongoFilter = {};
+
+  for (const [key, val] of Object.entries(filters || {})) {
+    if (val === undefined || val === null || val === "") continue;
+
+    if (typeof val === "object" && !Array.isArray(val) && "op" in val) {
+      const { op, value } = val;
+      if (op === "in")
+        mongoFilter[key] = { $in: Array.isArray(value) ? value : [value] };
+      else if (op === "nin")
+        mongoFilter[key] = { $nin: Array.isArray(value) ? value : [value] };
+      else if (op === "ne") mongoFilter[key] = { $ne: value };
+      else if (op === "eq") mongoFilter[key] = value;
+      else if (op === "gt") mongoFilter[key] = { $gt: value };
+      else if (op === "gte") mongoFilter[key] = { $gte: value };
+      else if (op === "lt") mongoFilter[key] = { $lt: value };
+      else if (op === "lte") mongoFilter[key] = { $lte: value };
+      else if (op === "contains" && typeof value === "string") {
+        mongoFilter[key] = { $regex: value, $options: "i" };
+      } else {
+        mongoFilter[key] = value;
+      }
+    } else {
+      mongoFilter[key] = val;
+    }
+  }
+
+  const trimmedSearch = String(search || "").trim();
+  if (trimmedSearch && Model?.schema?.paths) {
+    const regex = new RegExp(
+      trimmedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      "i",
+    );
+    const stringFields = Object.entries(Model.schema.paths)
+      .filter(
+        ([field, schemaType]) =>
+          schemaType.instance === "String" && !field.startsWith("_"),
+      )
+      .map(([field]) => ({ [field]: regex }));
+
+    if (stringFields.length > 0) {
+      if (mongoFilter.$or) {
+        mongoFilter.$and = [{ $or: mongoFilter.$or }, { $or: stringFields }];
+        delete mongoFilter.$or;
+      } else {
+        mongoFilter.$or = stringFields;
+      }
+    }
+  }
+
+  return mongoFilter;
+}
+
 async function callExternalMediator(envelope) {
   const controller = new AbortController();
   const timer = setTimeout(
@@ -85,38 +139,73 @@ export async function runQueryWithEnvMediator(
     filters.userId = userId;
   }
 
-  const mediated = await callExternalMediator({
-    resource: payload.resource,
-    action,
-    id: payload.id,
-    search: payload.search || "",
-    filters,
-    doc: payload.doc,
-    docs: payload.docs,
-    sortField: payload.sortField || "createdAt",
-    sortDir: payload.sortDir || "desc",
-    page: payload.page || 1,
-    limit: payload.limit || 25,
-    target,
-  });
+  const page = Math.max(1, Number(payload.page || 1));
+  const limit = Math.max(1, Number(payload.limit || 25));
+  const skip = (page - 1) * limit;
+  const sortDir =
+    String(payload.sortDir || "desc").toLowerCase() === "asc" ? 1 : -1;
+  const sortObj = { [payload.sortField || "createdAt"]: sortDir };
 
-  if (mediated.target !== "mongodb") {
-    return {
-      engine: "external-mediator",
-      target: mediated.target,
-      mediated,
-      data: [],
-      meta: { total: 0, page: mediated.page || 1, limit: mediated.limit || 25 },
-    };
+  let engine = "direct-mongoose";
+  let mediated = null;
+  let mongoFilter = null;
+
+  if (env.useMediator) {
+    try {
+      mediated = await callExternalMediator({
+        resource: payload.resource,
+        action,
+        id: payload.id,
+        search: payload.search || "",
+        filters,
+        doc: payload.doc,
+        docs: payload.docs,
+        sortField: payload.sortField || "createdAt",
+        sortDir: payload.sortDir || "desc",
+        page,
+        limit,
+        target,
+      });
+
+      if (mediated.target !== "mongodb") {
+        return {
+          engine: "external-mediator",
+          target: mediated.target,
+          mediated,
+          data: [],
+          meta: {
+            total: 0,
+            page: mediated.page || page,
+            limit: mediated.limit || limit,
+          },
+        };
+      }
+
+      engine = "external-mediator";
+      mongoFilter = { ...(mediated.filter || {}) };
+    } catch (err) {
+      const mediatorErr = new Error(
+        `Mediator service unavailable (${payload.resource}.${action}): ${err.message}`,
+      );
+      mediatorErr.status = 503;
+      mediatorErr.code = "MEDIATOR_UNAVAILABLE";
+      throw mediatorErr;
+    }
+  } else {
+    mongoFilter = buildDirectFilter(filters, payload.search, Model);
   }
 
-  const mongoFilter = { ...(mediated.filter || {}) };
   if (payload.fromDate || payload.toDate) {
-    mongoFilter.createdAt = {};
+    mongoFilter.createdAt = { ...(mongoFilter.createdAt || {}) };
     if (payload.fromDate)
       mongoFilter.createdAt.$gte = new Date(payload.fromDate);
     if (payload.toDate) mongoFilter.createdAt.$lte = new Date(payload.toDate);
   }
+
+  const finalSort = mediated?.sort || sortObj;
+  const finalSkip = mediated?.skip ?? skip;
+  const finalLimit = mediated?.limit ?? limit;
+  const finalPage = mediated?.page ?? page;
 
   if (action === "get") {
     let q = payload.id
@@ -126,7 +215,7 @@ export async function runQueryWithEnvMediator(
     if (payload.populate) q = q.populate(payload.populate);
     const doc = await q.lean();
     return {
-      engine: "external-mediator",
+      engine,
       target: "mongodb",
       data: doc,
       meta: { total: doc ? 1 : 0, page: 1, limit: 1 },
@@ -135,7 +224,7 @@ export async function runQueryWithEnvMediator(
   if (action === "create") {
     const created = await Model.create(payload.doc || {});
     return {
-      engine: "external-mediator",
+      engine,
       target: "mongodb",
       data: created.toObject ? created.toObject() : created,
     };
@@ -143,7 +232,7 @@ export async function runQueryWithEnvMediator(
   if (action === "insertMany") {
     const inserted = await Model.insertMany(payload.docs || []);
     return {
-      engine: "external-mediator",
+      engine,
       target: "mongodb",
       data: inserted,
       meta: { inserted: inserted.length },
@@ -161,18 +250,18 @@ export async function runQueryWithEnvMediator(
           { $set: payload.doc || {} },
           { new: true },
         ).lean();
-    return { engine: "external-mediator", target: "mongodb", data: updated };
+    return { engine, target: "mongodb", data: updated };
   }
   if (action === "delete") {
     const deleted = payload.id
       ? await Model.findByIdAndDelete(payload.id).lean()
       : await Model.findOneAndDelete(mongoFilter).lean();
-    return { engine: "external-mediator", target: "mongodb", data: deleted };
+    return { engine, target: "mongodb", data: deleted };
   }
   if (action === "count") {
     const total = await Model.countDocuments(mongoFilter);
     return {
-      engine: "external-mediator",
+      engine,
       target: "mongodb",
       data: [],
       meta: { total },
@@ -181,7 +270,7 @@ export async function runQueryWithEnvMediator(
   if (action === "distinct" && payload.sortField) {
     const values = await Model.distinct(payload.sortField, mongoFilter);
     return {
-      engine: "external-mediator",
+      engine,
       target: "mongodb",
       data: values,
       meta: { total: values.length },
@@ -189,9 +278,9 @@ export async function runQueryWithEnvMediator(
   }
 
   let q = Model.find(mongoFilter)
-    .sort(mediated.sort)
-    .skip(mediated.skip)
-    .limit(mediated.limit);
+    .sort(finalSort)
+    .skip(finalSkip)
+    .limit(finalLimit);
   if (payload.projection) q = q.select(payload.projection);
   if (payload.populate) q = q.populate(payload.populate);
   const [rows, total] = await Promise.all([
@@ -199,9 +288,9 @@ export async function runQueryWithEnvMediator(
     Model.countDocuments(mongoFilter),
   ]);
   return {
-    engine: "external-mediator",
+    engine,
     target: "mongodb",
     data: rows,
-    meta: { total, page: mediated.page, limit: mediated.limit },
+    meta: { total, page: finalPage, limit: finalLimit },
   };
 }

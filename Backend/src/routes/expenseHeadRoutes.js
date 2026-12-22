@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -18,28 +19,28 @@ const router = Router();
 router.get(
   "/",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
-  listExpenseHeads,
+  asyncHandler(listExpenseHeads),
 );
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
-  getExpenseHead,
+  asyncHandler(getExpenseHead),
 );
 router.post(
   "/",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   validateBody(createExpenseHeadSchema),
-  createExpenseHead,
+  asyncHandler(createExpenseHead),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   validateBody(updateExpenseHeadSchema),
-  updateExpenseHead,
+  asyncHandler(updateExpenseHead),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
-  deleteExpenseHead,
+  asyncHandler(deleteExpenseHead),
 );
 export default router;

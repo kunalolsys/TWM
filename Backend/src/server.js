@@ -11,6 +11,14 @@ import apiRoutes from "./routes/index.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { sendFileResponse } from "./utils/fileDownload.js";
 
+process.on("unhandledRejection", (reason) => {
+  console.error("[Unhandled Rejection]:", reason?.message || reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("[Uncaught Exception]:", err?.message || err);
+});
+
 const app = express();
 const AVATAR_DIR = path.resolve("uploads/avatars");
 
@@ -29,7 +37,7 @@ app.get("/health", (_req, res) =>
   res.json({
     ok: true,
     service: "himaira-erp-api-v5",
-    queryEngine: env.queryEngine,
+    useMediator: env.useMediator,
     queryTarget: env.queryMediatorTarget,
   }),
 );

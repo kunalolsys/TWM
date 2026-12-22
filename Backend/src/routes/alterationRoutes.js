@@ -1,3 +1,4 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
 import { Router } from "express";
 import { PERMISSIONS } from "../config/permissions.js";
 import { authorizePermission } from "../middleware/authorizePermission.js";
@@ -20,34 +21,34 @@ const router = Router();
 router.get(
   "/",
   authorizePermission(PERMISSIONS.ALTERATION_MANAGE),
-  listAlterations,
+  asyncHandler(listAlterations),
 );
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.ALTERATION_MANAGE),
-  getAlteration,
+  asyncHandler(getAlteration),
 );
 router.post(
   "/",
   authorizePermission(PERMISSIONS.ALTERATION_MANAGE),
   validateBody(createAlterationSchema),
-  createAlteration,
+  asyncHandler(createAlteration),
 );
 router.patch(
   "/:id",
   authorizePermission(PERMISSIONS.ALTERATION_MANAGE),
   validateBody(updateAlterationSchema),
-  updateAlteration,
+  asyncHandler(updateAlteration),
 );
 router.patch(
   "/:id/stage",
   authorizePermission(PERMISSIONS.ALTERATION_MANAGE),
   validateBody(updateAlterationStageSchema),
-  updateAlterationStage,
+  asyncHandler(updateAlterationStage),
 );
 router.delete(
   "/:id",
   authorizePermission(PERMISSIONS.ALTERATION_MANAGE),
-  deleteAlteration,
+  asyncHandler(deleteAlteration),
 );
 export default router;
