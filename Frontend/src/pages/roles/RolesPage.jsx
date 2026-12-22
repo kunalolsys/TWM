@@ -4,6 +4,7 @@ import * as Yup from "yup";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Shield } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
+import { useAuth } from "../../auth/AuthContext";
 import { DataTable } from "../../components/table/DataTable";
 import { Drawer } from "../../components/ui/Drawer";
 import { FormField, FormInput } from "../../components/form/FormKit";
@@ -23,6 +24,11 @@ const roleSchema = Yup.object({
 });
 
 export function RolesPage() {
+  const { can } = useAuth();
+  const canCreate = can("roles", "create");
+  const canUpdate = can("roles", "update");
+  const canDelete = can("roles", "delete");
+
   const [roles, setRoles] = useState([]);
   const [catalog, setCatalog] = useState({ modules: [], actions: [] });
   const [loading, setLoading] = useState(true);
@@ -206,42 +212,48 @@ export function RolesPage() {
           </span>
         ),
       },
-      {
-        id: "roleActions",
-        header: "Actions",
-        meta: { pinned: "right" },
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setEditing(row.original);
-                setDrawerOpen(true);
-              }}
-              className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
-              title="Edit role"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-            {!row.original.isSystem && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(row.original);
-                }}
-                className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600"
-                title="Delete role"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        ),
-      },
+      ...(canUpdate || canDelete
+        ? [
+            {
+              id: "roleActions",
+              header: "Actions",
+              meta: { pinned: "right" },
+              cell: ({ row }) => (
+                <div className="flex items-center gap-1.5">
+                  {canUpdate && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditing(row.original);
+                        setDrawerOpen(true);
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
+                      title="Edit role"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {canDelete && !row.original.isSystem && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(row.original);
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600"
+                      title="Delete role"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ),
+            },
+          ]
+        : []),
     ],
-    [],
+    [canUpdate, canDelete],
   );
 
   const decoratedColumns = useMemo(
@@ -268,16 +280,18 @@ export function RolesPage() {
             Configure module-wise CRUD, Import &amp; Export permissions
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setDrawerOpen(true);
-          }}
-          className="btn-pine px-4 py-2 rounded-full text-xs"
-        >
-          <Plus className="w-3.5 h-3.5" /> Create Role
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setDrawerOpen(true);
+            }}
+            className="btn-pine px-4 py-2 rounded-full text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" /> Create Role
+          </button>
+        )}
       </div>
 
       <DataTable

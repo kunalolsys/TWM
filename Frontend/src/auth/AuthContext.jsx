@@ -70,7 +70,6 @@ export function AuthProvider({ children }) {
     setAccessToken(token);
     const inlineUser = res?.data?.user || res?.user || null;
 
-    // Agar login response mein hi matrix/permissions aa gayi hon to direct use karein
     if (
       inlineUser &&
       (inlineUser.effectivePermissions || inlineUser.permissions)
@@ -89,7 +88,6 @@ export function AuthProvider({ children }) {
     typeof user?.role === "object" ? user?.role?.name : user?.role;
   const isSuperadmin = roleName === "superadmin";
 
-  // Supports both new matrix: can("users", "create") and legacy: can("users:create")
   const can = useCallback(
     (moduleName, action = "read") => {
       if (!moduleName) return true;
@@ -99,14 +97,6 @@ export function AuthProvider({ children }) {
       const matrix = user?.effectivePermissions || user?.permissions || {};
       if (matrix && typeof matrix === "object" && !Array.isArray(matrix)) {
         return Boolean(matrix?.[moduleName]?.[action]);
-      }
-
-      // Fallback agar koi legacy string array bacha ho
-      if (Array.isArray(user?.effectivePerms)) {
-        return (
-          user.effectivePerms.includes("*") ||
-          user.effectivePerms.includes(moduleName)
-        );
       }
 
       return false;
@@ -119,7 +109,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         booting,
-        loading: booting, // PermissionRoute.jsx compatibility
+        loading: booting,
         isSuperadmin,
         permissions: user?.effectivePermissions || user?.permissions || {},
         login,

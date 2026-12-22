@@ -15,6 +15,7 @@ import {
   BadgeInfo,
 } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
+import { useAuth } from "../../auth/AuthContext";
 import { DataTable } from "../../components/table/DataTable";
 import { Drawer } from "../../components/ui/Drawer";
 import {
@@ -57,7 +58,7 @@ const userSchema = Yup.object({
     .nullable(),
   employeeCode: Yup.string().trim().nullable(),
   accountantLevel: Yup.string().trim().nullable(),
-  role: Yup.string().required("Role is required"), // Role collection _id
+  role: Yup.string().required("Role is required"),
   status: Yup.string().oneOf(["Active", "Blocked"]).required(),
   locations: Yup.array().of(Yup.string()),
   headUserId: Yup.string().nullable(),
@@ -88,6 +89,11 @@ function FormSection({ icon: Icon, title, subtitle, children }) {
 }
 
 export function UsersPage() {
+  const { can } = useAuth();
+  const canCreate = can("users", "create");
+  const canUpdate = can("users", "update");
+  const canDelete = can("users", "delete");
+
   const [users, setUsers] = useState([]);
   const [rolesList, setRolesList] = useState([]);
   const [locationsList, setLocationsList] = useState([]);
@@ -100,13 +106,11 @@ export function UsersPage() {
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState("");
 
-  // User-wise Override Drawer state
   const [permDrawerUser, setPermDrawerUser] = useState(null);
   const [overrideValue, setOverrideValue] = useState([]);
   const [roleBasePerms, setRoleBasePerms] = useState([]);
   const [savingPerms, setSavingPerms] = useState(false);
 
-  // Table preferences
   const [columnOrder, setColumnOrder] = useState([]);
   const [columnVisibility, setColumnVisibility] = useState({});
   const [pinned, setPinned] = useState({ userActions: "right" });
@@ -126,15 +130,9 @@ export function UsersPage() {
   const fetchMeta = useCallback(async () => {
     try {
       const [locRes, roleRes, catRes] = await Promise.all([
-        apiClient.get("/locations", {
-          skipGlobalLoader: true,
-          silentError: true,
-        }),
+        apiClient.get("/locations", { skipGlobalLoader: true, silentError: true }),
         apiClient.get("/roles", { skipGlobalLoader: true, silentError: true }),
-        apiClient.get("/roles/modules", {
-          skipGlobalLoader: true,
-          silentError: true,
-        }),
+        apiClient.get("/roles/modules", { skipGlobalLoader: true, silentError: true }),
       ]);
       setLocationsList(Array.isArray(locRes?.data) ? locRes.data : []);
       setRolesList(Array.isArray(roleRes?.data) ? roleRes.data : []);
@@ -246,7 +244,9 @@ export function UsersPage() {
         .filter((u) => !editing || u._id !== editing._id)
         .map((u) => {
           const roleLabel =
-            typeof u.role === "object" ? u.role?.label || u.role?.name : u.role;
+            typeof u.role === "object"
+              ? u.role?.label || u.role?.name
+              : u.role;
           return {
             value: u._id,
             label: `${u.username} (${roleLabel || "—"})`,
@@ -506,17 +506,19 @@ export function UsersPage() {
           const u = row.original;
           return (
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openPermissionDrawer(u);
-                }}
-                className="p-1.5 rounded-lg hover:bg-[#eef6f2] dark:hover:bg-[#1b4332]/25 text-[#1b4332] dark:text-[#74c69d]"
-                title="Manage user permission overrides"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-              </button>
+              {canUpdate && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openPermissionDrawer(u);
+                  }}
+                  className="p-1.5 rounded-lg hover:bg-[#eef6f2] dark:hover:bg-[#1b4332]/25 text-[#1b4332] dark:text-[#74c69d]"
+                  title="Manage user permission overrides"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                </button>
+              )}
               {u.avatarUrl && (
                 <button
                   type="button"
@@ -533,34 +535,38 @@ export function UsersPage() {
                   <Download className="w-3.5 h-3.5" />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openEdit(u);
-                }}
-                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
-                title="Edit user"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(u._id);
-                }}
-                className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600"
-                title="Delete user"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              {canUpdate && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEdit(u);
+                  }}
+                  className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
+                  title="Edit user"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDelete(u._id);
+                  }}
+                  className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600"
+                  title="Delete user"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           );
         },
       },
     ],
-    [],
+    [canUpdate, canDelete],
   );
 
   const decoratedColumns = useMemo(
@@ -586,13 +592,15 @@ export function UsersPage() {
             user-level permission overrides
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="btn-pine px-4 py-2 rounded-full text-xs"
-        >
-          <Plus className="w-3.5 h-3.5" /> Create User
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="btn-pine px-4 py-2 rounded-full text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" /> Create User
+          </button>
+        )}
       </div>
 
       <DataTable
@@ -609,7 +617,6 @@ export function UsersPage() {
         total={users.length}
       />
 
-      {/* User Create / Edit Drawer */}
       <Drawer
         open={drawerOpen}
         onClose={requestCloseDrawer}
@@ -854,7 +861,6 @@ export function UsersPage() {
         </form>
       </Drawer>
 
-      {/* User-wise Permission Overrides Drawer */}
       <Drawer
         open={!!permDrawerUser}
         onClose={() => setPermDrawerUser(null)}
@@ -897,7 +903,6 @@ export function UsersPage() {
         />
       </Drawer>
 
-      {/* Discard Confirmation Modal */}
       {confirmDiscardOpen && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/50 backdrop-blur-[2px] p-4">
           <div className="apex-card w-full max-w-sm p-6 space-y-4 shadow-2xl border border-[var(--border-hairline)]">

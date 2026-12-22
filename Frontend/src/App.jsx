@@ -51,18 +51,13 @@ export default function App() {
                 >
                   <Route index element={<OverviewPage />} />
 
-                  {/* Operations */}
                   <Route
-                    element={
-                      <PermissionRoute module="billing" action="create" />
-                    }
+                    element={<PermissionRoute module="billing" action="create" />}
                   >
                     <Route path="/billing/new" element={<ManualBillPage />} />
                   </Route>
                   <Route
-                    element={
-                      <PermissionRoute module="tailoring" action="create" />
-                    }
+                    element={<PermissionRoute module="tailoring" action="create" />}
                   >
                     <Route
                       path="/tailoring/new"
@@ -70,9 +65,7 @@ export default function App() {
                     />
                   </Route>
                   <Route
-                    element={
-                      <PermissionRoute module="alterations" action="create" />
-                    }
+                    element={<PermissionRoute module="alterations" action="create" />}
                   >
                     <Route
                       path="/alteration/new"
@@ -80,25 +73,18 @@ export default function App() {
                     />
                   </Route>
                   <Route
-                    element={
-                      <PermissionRoute module="gatepass" action="create" />
-                    }
+                    element={<PermissionRoute module="gatepass" action="create" />}
                   >
                     <Route path="/gate-passes/new" element={<GatePassPage />} />
                   </Route>
                   <Route
-                    element={
-                      <PermissionRoute module="returns" action="create" />
-                    }
+                    element={<PermissionRoute module="returns" action="create" />}
                   >
                     <Route path="/returns/scan" element={<ReturnScanPage />} />
                   </Route>
 
-                  {/* Stage Queues */}
                   <Route
-                    element={
-                      <PermissionRoute module="tailoring" action="read" />
-                    }
+                    element={<PermissionRoute module="tailoring" action="read" />}
                   >
                     <Route
                       path="/tailoring/queues/:stage"
@@ -112,9 +98,7 @@ export default function App() {
                     />
                   </Route>
                   <Route
-                    element={
-                      <PermissionRoute module="alterations" action="read" />
-                    }
+                    element={<PermissionRoute module="alterations" action="read" />}
                   >
                     <Route
                       path="/alteration/queues/:stage"
@@ -128,9 +112,7 @@ export default function App() {
                     />
                   </Route>
                   <Route
-                    element={
-                      <PermissionRoute module="gatepass" action="read" />
-                    }
+                    element={<PermissionRoute module="gatepass" action="read" />}
                   >
                     <Route
                       path="/gate-passes/items"
@@ -144,7 +126,6 @@ export default function App() {
                     />
                   </Route>
 
-                  {/* Analytics & Reports */}
                   <Route
                     element={<PermissionRoute module="reports" action="read" />}
                   >
@@ -220,7 +201,6 @@ export default function App() {
                     />
                   </Route>
 
-                  {/* Masters */}
                   <Route
                     element={<PermissionRoute module="masters" action="read" />}
                   >
@@ -235,7 +215,6 @@ export default function App() {
                     />
                   </Route>
 
-                  {/* Users & Roles */}
                   <Route
                     element={<PermissionRoute module="users" action="read" />}
                   >
@@ -245,12 +224,6 @@ export default function App() {
                     element={<PermissionRoute module="roles" action="read" />}
                   >
                     <Route path="/roles" element={<RolesPage />} />
-                  </Route>
-
-                  {/* System Mediator */}
-                  <Route
-                    element={<PermissionRoute module="roles" action="read" />}
-                  >
                     <Route
                       path="/system/mediator"
                       element={<MediatorConsolePage />}

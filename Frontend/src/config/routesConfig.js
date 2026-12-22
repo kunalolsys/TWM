@@ -20,7 +20,6 @@ export const SIDEBAR_GROUPS = [
         key: "dashboard",
         label: "Dashboard",
         path: "/",
-        // Dashboard login hone par sabko dikhega (ya module: "dashboard", action: "read" laga sakte hain)
         icon: LayoutDashboard,
       },
     ],
@@ -160,7 +159,7 @@ export const SIDEBAR_GROUPS = [
             key: "gp-details",
             label: "Gate Pass Details",
             path: "/reports/gate-passes",
-            module: "gatepass",
+            module: "reports",
             action: "read",
           },
           {
@@ -217,7 +216,7 @@ export const SIDEBAR_GROUPS = [
             key: "ret-list",
             label: "Return article list",
             path: "/reports/returns",
-            module: "returns",
+            module: "reports",
             action: "read",
           },
         ],

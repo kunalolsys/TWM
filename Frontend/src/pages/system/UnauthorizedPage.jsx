@@ -6,6 +6,12 @@ import { useAuth } from "../../auth/AuthContext";
 export function UnauthorizedPage({ perm }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+
+  const roleLabel =
+    typeof user?.role === "object" && user?.role !== null
+      ? user.role.label || user.role.name || "staff"
+      : user?.role || "staff";
+
   return (
     <div className="min-h-[70vh] grid place-items-center p-6">
       <motion.div
@@ -25,8 +31,8 @@ export function UnauthorizedPage({ perm }) {
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">
             Aapke current role (
-            <strong className="text-[var(--text-primary)]">
-              {user?.role || "staff"}
+            <strong className="text-[var(--text-primary)] capitalize">
+              {roleLabel}
             </strong>
             ) ko is page ko access karne ki permission nahi hai.
             {perm && (

@@ -90,7 +90,7 @@ export function AppShell({ theme, onToggleTheme }) {
   const roleLabel =
     typeof user?.role === "object"
       ? user?.role?.label || user?.role?.name || "User"
-      : user?.role || "superadmin";
+      : user?.role || "User";
 
   const allowedQuickCreate = QUICK_CREATE.filter((q) => hasAccess(q));
 
@@ -131,7 +131,6 @@ export function AppShell({ theme, onToggleTheme }) {
 
     return (
       <div className="flex flex-col h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-hairline)] select-none">
-        {/* Brand Header */}
         <div
           className={`h-16 flex items-center border-b border-[var(--border-hairline)] shrink-0 ${
             isCollapsed ? "justify-center px-2" : "justify-between px-4"
@@ -177,14 +176,12 @@ export function AppShell({ theme, onToggleTheme }) {
           )}
         </div>
 
-        {/* Collapsible Single-Open Accordion Menu */}
         <nav
           className={`flex-1 px-3 py-3 space-y-4 ${
             isCollapsed ? "overflow-visible" : "overflow-y-auto"
           }`}
         >
           {SIDEBAR_GROUPS.map((group) => {
-            // Check if any item in this group is visible to the user
             const visibleItems = group.items.filter((item) => {
               if (item.path) return hasAccess(item);
               return (item.children || []).some((c) => hasAccess(c));
@@ -294,7 +291,7 @@ export function AppShell({ theme, onToggleTheme }) {
                             <div className="ml-5 pl-3 border-l border-[var(--border-hairline)] space-y-0.5 py-1">
                               {children.map((c) => (
                                 <NavLink
-                                  key={c.path}
+                                  key={c.key || c.path}
                                   to={c.path}
                                   onClick={() => setMobileOpen(false)}
                                   className={({ isActive }) =>
@@ -320,7 +317,6 @@ export function AppShell({ theme, onToggleTheme }) {
           })}
         </nav>
 
-        {/* Bottom Profile Card */}
         <div className="p-3 border-t border-[var(--border-hairline)] shrink-0">
           <div
             className={`flex items-center rounded-xl bg-[var(--bg-subtle)]/80 ${
@@ -336,7 +332,7 @@ export function AppShell({ theme, onToggleTheme }) {
               {!isCollapsed && (
                 <div className="min-w-0">
                   <div className="text-xs font-semibold truncate">
-                    {user?.username || "Admin"}
+                    {user?.username || "User"}
                   </div>
                   <div className="text-[10px] text-[#2d6a4f] dark:text-[#52b788] capitalize truncate">
                     {roleLabel} • Online
@@ -363,7 +359,6 @@ export function AppShell({ theme, onToggleTheme }) {
 
   return (
     <div className="h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden">
-      {/* Desktop Collapsible Sidebar */}
       <motion.aside
         initial={false}
         animate={{ width: collapsed ? 76 : 264 }}
@@ -373,7 +368,6 @@ export function AppShell({ theme, onToggleTheme }) {
         {renderSidebar(false)}
       </motion.aside>
 
-      {/* Mobile Drawer Sidebar */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
@@ -397,7 +391,6 @@ export function AppShell({ theme, onToggleTheme }) {
         )}
       </AnimatePresence>
 
-      {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
         <header className="sticky top-0 z-40 h-16 bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -490,17 +483,16 @@ export function AppShell({ theme, onToggleTheme }) {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => navigate("/reports/compare-bills")}
-              className="relative p-2 rounded-xl border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] transition"
-              title="Alerts"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#b45309] text-white text-[10px] font-bold grid place-items-center">
-                2
-              </span>
-            </button>
+            {can("reports", "read") && (
+              <button
+                type="button"
+                onClick={() => navigate("/reports/compare-bills")}
+                className="relative p-2 rounded-xl border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] transition"
+                title="Compare Bills"
+              >
+                <Bell className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </header>
 
