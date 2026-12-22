@@ -13,7 +13,14 @@ import {
   X,
 } from "lucide-react";
 
-export function FormField({ label, hint, error, required, children, className = "" }) {
+export function FormField({
+  label,
+  hint,
+  error,
+  required,
+  children,
+  className = "",
+}) {
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (
@@ -21,11 +28,15 @@ export function FormField({ label, hint, error, required, children, className = 
           <span>
             {label} {required && <span className="text-[#b45309]">*</span>}
           </span>
-          {hint && <span className="text-[10px] font-normal opacity-80">{hint}</span>}
+          {hint && (
+            <span className="text-[10px] font-normal opacity-80">{hint}</span>
+          )}
         </label>
       )}
       {children}
-      {error && <span className="text-[11px] font-medium text-rose-600">{error}</span>}
+      {error && (
+        <span className="text-[11px] font-medium text-rose-600">{error}</span>
+      )}
     </div>
   );
 }
@@ -34,7 +45,12 @@ const inputBaseCls =
   "w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/55 outline-none transition-all duration-150 focus:border-[#1b4332] dark:focus:border-[#52b788] focus:ring-4 focus:ring-[#1b4332]/10 dark:focus:ring-[#52b788]/15 hover:border-[#2d6a4f]/50";
 
 /** Standard themed input with optional icon & password visibility toggle */
-export function FormInput({ icon: Icon, type = "text", className = "", ...props }) {
+export function FormInput({
+  icon: Icon,
+  type = "text",
+  className = "",
+  ...props
+}) {
   const [showPwd, setShowPwd] = useState(false);
   const isPwd = type === "password";
   const resolvedType = isPwd ? (showPwd ? "text" : "password") : type;
@@ -57,7 +73,11 @@ export function FormInput({ icon: Icon, type = "text", className = "", ...props 
           tabIndex={-1}
           aria-label="Toggle password visibility"
         >
-          {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          {showPwd ? (
+            <EyeOff className="w-4 h-4" />
+          ) : (
+            <Eye className="w-4 h-4" />
+          )}
         </button>
       )}
     </div>
@@ -88,16 +108,20 @@ export function FormPhoneInput({
 
   useEffect(() => {
     const onDoc = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setCcOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target))
+        setCcOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const current = COUNTRY_CODES.find((c) => c.code === localCode) || COUNTRY_CODES[0];
+  const current =
+    COUNTRY_CODES.find((c) => c.code === localCode) || COUNTRY_CODES[0];
 
   const handleChange = (e) => {
-    const digits = String(e.target.value || "").replace(/\D/g, "").slice(0, 10);
+    const digits = String(e.target.value || "")
+      .replace(/\D/g, "")
+      .slice(0, 10);
     onChange?.({ target: { name: props.name, value: digits } });
   };
 
@@ -139,7 +163,9 @@ export function FormPhoneInput({
                     <span>{c.flag}</span>
                     <span>{c.label}</span>
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--text-secondary)]">{c.code}</span>
+                  <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                    {c.code}
+                  </span>
                 </button>
               </li>
             ))}
@@ -168,7 +194,11 @@ export function FormSection({ title, description, children }) {
         <h3 className="text-xs font-bold uppercase tracking-widest text-[#1b4332] dark:text-[#52b788]">
           {title}
         </h3>
-        {description && <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{description}</p>}
+        {description && (
+          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+            {description}
+          </p>
+        )}
       </div>
       {children}
     </div>
@@ -187,24 +217,48 @@ export function FormActionsBar({ children, left }) {
 
 /** Styled Textarea */
 export function FormTextarea({ className = "", ...props }) {
-  return <textarea {...props} className={`${inputBaseCls} resize-y ${className}`} />;
+  return (
+    <textarea {...props} className={`${inputBaseCls} resize-y ${className}`} />
+  );
 }
 
 /** Custom Themed Date Picker (replaces native browser date input) */
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
-export function FormDatePicker({ value = "", onChange, name, placeholder = "Select date", className = "" }) {
+export function FormDatePicker({
+  value = "",
+  onChange,
+  name,
+  placeholder = "Select date",
+  className = "",
+}) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const initialDate = value ? new Date(value) : new Date();
-  const safeInit = Number.isNaN(initialDate.getTime()) ? new Date() : initialDate;
+  const safeInit = Number.isNaN(initialDate.getTime())
+    ? new Date()
+    : initialDate;
   const [viewYear, setViewYear] = useState(safeInit.getFullYear());
   const [viewMonth, setViewMonth] = useState(safeInit.getMonth());
 
   useEffect(() => {
     const onDoc = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target))
+        setOpen(false);
     };
     const onEsc = (e) => {
       if (e.key === "Escape") setOpen(false);
@@ -228,19 +282,27 @@ export function FormDatePicker({ value = "", onChange, name, placeholder = "Sele
   };
 
   const prevMonth = () => {
-    if (viewMonth === 0) { setViewMonth(11); setViewYear((y) => y - 1); }
-    else setViewMonth((m) => m - 1);
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear((y) => y - 1);
+    } else setViewMonth((m) => m - 1);
   };
   const nextMonth = () => {
-    if (viewMonth === 11) { setViewMonth(0); setViewYear((y) => y + 1); }
-    else setViewMonth((m) => m + 1);
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear((y) => y + 1);
+    } else setViewMonth((m) => m + 1);
   };
 
   const formattedLabel = useMemo(() => {
     if (!value) return "";
     const dt = new Date(value);
     if (Number.isNaN(dt.getTime())) return value;
-    return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    return dt.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
   }, [value]);
 
   return (
@@ -250,7 +312,9 @@ export function FormDatePicker({ value = "", onChange, name, placeholder = "Sele
         onClick={() => setOpen((o) => !o)}
         className={`${inputBaseCls} flex items-center justify-between gap-2 text-left cursor-pointer`}
       >
-        <span className={`flex items-center gap-2 truncate ${formattedLabel ? "text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)]/60"}`}>
+        <span
+          className={`flex items-center gap-2 truncate ${formattedLabel ? "text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)]/60"}`}
+        >
           <Calendar className="w-4 h-4 text-[#1b4332] dark:text-[#52b788] shrink-0" />
           <span>{formattedLabel || placeholder}</span>
         </span>
@@ -278,21 +342,33 @@ export function FormDatePicker({ value = "", onChange, name, placeholder = "Sele
             className="absolute z-40 mt-1.5 w-64 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-xl"
           >
             <div className="flex items-center justify-between mb-2">
-              <button type="button" onClick={prevMonth} className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]">
+              <button
+                type="button"
+                onClick={prevMonth}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
+              >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <span className="text-xs font-bold">
                 {MONTHS[viewMonth]} {viewYear}
               </span>
-              <button type="button" onClick={nextMonth} className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]">
+              <button
+                type="button"
+                onClick={nextMonth}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
+              >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
             <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
-              {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
+              {WEEKDAYS.map((w) => (
+                <span key={w}>{w}</span>
+              ))}
             </div>
             <div className="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
-              {Array.from({ length: firstDay }).map((_, i) => <span key={`e-${i}`} />)}
+              {Array.from({ length: firstDay }).map((_, i) => (
+                <span key={`e-${i}`} />
+              ))}
               {Array.from({ length: daysInMonth }).map((_, idx) => {
                 const day = idx + 1;
                 const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -336,7 +412,8 @@ export function FormSelect({
 
   useEffect(() => {
     const onDocClick = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target))
+        setOpen(false);
     };
     const onEsc = (e) => {
       if (e.key === "Escape") setOpen(false);
@@ -354,8 +431,10 @@ export function FormSelect({
     () =>
       !query.trim()
         ? options
-        : options.filter((o) => String(o.label).toLowerCase().includes(query.trim().toLowerCase())),
-    [options, query]
+        : options.filter((o) =>
+            String(o.label).toLowerCase().includes(query.trim().toLowerCase()),
+          ),
+    [options, query],
   );
 
   const pick = (val) => {
@@ -371,10 +450,16 @@ export function FormSelect({
         onClick={() => setOpen((o) => !o)}
         className={`${inputBaseCls} flex items-center justify-between gap-2 text-left cursor-pointer`}
       >
-        <span className={`truncate ${selected ? "text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)]/60"}`}>
+        <span
+          className={`truncate ${selected ? "text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)]/60"}`}
+        >
           {selected ? selected.label : placeholder}
         </span>
-        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.16 }} className="shrink-0 text-[var(--text-secondary)]">
+        <motion.span
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: 0.16 }}
+          className="shrink-0 text-[var(--text-secondary)]"
+        >
           <ChevronDown className="w-4 h-4" />
         </motion.span>
       </button>
@@ -402,7 +487,9 @@ export function FormSelect({
             )}
             <ul className="max-h-56 overflow-y-auto space-y-0.5">
               {filtered.length === 0 ? (
-                <li className="py-4 text-center text-xs text-[var(--text-secondary)]">No matches</li>
+                <li className="py-4 text-center text-xs text-[var(--text-secondary)]">
+                  No matches
+                </li>
               ) : (
                 filtered.map((o) => {
                   const active = String(o.value) === String(value);
@@ -446,7 +533,8 @@ export function FormMultiSelect({
 
   useEffect(() => {
     const onDoc = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target))
+        setOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
@@ -457,13 +545,17 @@ export function FormMultiSelect({
     () =>
       !query.trim()
         ? options
-        : options.filter((o) => String(o.label).toLowerCase().includes(query.trim().toLowerCase())),
-    [options, query]
+        : options.filter((o) =>
+            String(o.label).toLowerCase().includes(query.trim().toLowerCase()),
+          ),
+    [options, query],
   );
 
   const toggleVal = (val) => {
     const exists = selectedValues.includes(val);
-    const next = exists ? selectedValues.filter((v) => v !== val) : [...selectedValues, val];
+    const next = exists
+      ? selectedValues.filter((v) => v !== val)
+      : [...selectedValues, val];
     onChange?.(next);
   };
 
@@ -476,7 +568,9 @@ export function FormMultiSelect({
         className={`${inputBaseCls} min-h-[42px] py-1.5 flex flex-wrap items-center gap-1.5 cursor-pointer`}
       >
         {selectedValues.length === 0 ? (
-          <span className="text-[var(--text-secondary)]/60 text-sm">{placeholder}</span>
+          <span className="text-[var(--text-secondary)]/60 text-sm">
+            {placeholder}
+          </span>
         ) : (
           selectedValues.map((val) => {
             const label = options.find((o) => o.value === val)?.label || val;
@@ -518,8 +612,20 @@ export function FormMultiSelect({
               />
             </div>
             <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-semibold text-[var(--text-secondary)]">
-              <button type="button" onClick={() => onChange?.(options.map((o) => o.value))} className="hover:text-[#1b4332]">Select all</button>
-              <button type="button" onClick={() => onChange?.([])} className="hover:text-[#b45309]">Clear</button>
+              <button
+                type="button"
+                onClick={() => onChange?.(options.map((o) => o.value))}
+                className="hover:text-[#1b4332]"
+              >
+                Select all
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange?.([])}
+                className="hover:text-[#b45309]"
+              >
+                Clear
+              </button>
             </div>
             <ul className="max-h-52 overflow-y-auto space-y-0.5">
               {filtered.map((o) => {
@@ -530,7 +636,9 @@ export function FormMultiSelect({
                       type="button"
                       onClick={() => toggleVal(o.value)}
                       className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs transition ${
-                        active ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold" : "hover:bg-[var(--bg-subtle)]"
+                        active
+                          ? "bg-[#1b4332]/10 text-[#1b4332] dark:text-[#52b788] font-semibold"
+                          : "hover:bg-[var(--bg-subtle)]"
                       }`}
                     >
                       <span>{o.label}</span>
@@ -557,7 +665,9 @@ export function FormToggle({ checked, onChange, label }) {
     >
       <span
         className={`relative w-9 h-5 rounded-full transition-colors duration-200 ${
-          checked ? "bg-[#1b4332] dark:bg-[#52b788]" : "bg-[var(--border-hairline)]"
+          checked
+            ? "bg-[#1b4332] dark:bg-[#52b788]"
+            : "bg-[var(--border-hairline)]"
         }`}
       >
         <motion.span
@@ -573,7 +683,13 @@ export function FormToggle({ checked, onChange, label }) {
   );
 }
 
-export function FormLineBuilder({ title = "Staged Line Items", rows = [], columns = [], onRemove, children }) {
+export function FormLineBuilder({
+  title = "Staged Line Items",
+  rows = [],
+  columns = [],
+  onRemove,
+  children,
+}) {
   return (
     <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 p-3.5 md:p-4">
       <div className="flex items-center justify-between">
@@ -597,7 +713,10 @@ export function FormLineBuilder({ title = "Staged Line Items", rows = [], column
           <tbody className="divide-y divide-[var(--border-hairline)]">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="py-5 px-4 text-center text-xs text-[var(--text-secondary)]">
+                <td
+                  colSpan={columns.length + 1}
+                  className="py-5 px-4 text-center text-xs text-[var(--text-secondary)]"
+                >
                   No line items staged yet. Add your first item above.
                 </td>
               </tr>
@@ -611,7 +730,7 @@ export function FormLineBuilder({ title = "Staged Line Items", rows = [], column
                 >
                   {columns.map((c) => (
                     <td key={c.key} className="px-4 py-2.5">
-                      {c.render ? c.render(r?.[c.key], r) : r?.[c.key] ?? "—"}
+                      {c.render ? c.render(r?.[c.key], r) : (r?.[c.key] ?? "—")}
                     </td>
                   ))}
                   <td className="px-4 py-2.5 text-right">

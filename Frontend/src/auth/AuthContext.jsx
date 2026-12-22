@@ -1,4 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { apiClient, setAccessToken } from "../api/apiClient";
 
 const AuthContext = createContext(null);
@@ -9,7 +15,11 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      await apiClient.post("/auth/logout", {}, { skipGlobalLoader: true, silentError: true });
+      await apiClient.post(
+        "/auth/logout",
+        {},
+        { skipGlobalLoader: true, silentError: true },
+      );
     } catch {
       // ignore network error on logout
     }
@@ -30,7 +40,10 @@ export function AuthProvider({ children }) {
         const token = res?.data?.accessToken || res?.accessToken || null;
         if (!token) throw new Error("No session");
         setAccessToken(token);
-        return apiClient.get("/auth/me", { skipGlobalLoader: true, silentError: true });
+        return apiClient.get("/auth/me", {
+          skipGlobalLoader: true,
+          silentError: true,
+        });
       })
       .then((me) => {
         setUser(me?.data?.user || me?.user || null);
@@ -63,10 +76,12 @@ export function AuthProvider({ children }) {
     (perm) => {
       if (!perm) return true;
       if (user?.role === "superadmin" || user?.role === "admin") return true;
-      const perms = Array.isArray(user?.effectivePerms) ? user.effectivePerms : [];
+      const perms = Array.isArray(user?.effectivePerms)
+        ? user.effectivePerms
+        : [];
       return perms.includes("*") || perms.includes(perm);
     },
-    [user]
+    [user],
   );
 
   return (

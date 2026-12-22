@@ -1,7 +1,15 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Layers } from "lucide-react";
 
-export function Drawer({ open, onClose, title, subtitle, icon: Icon = Layers, footer, children }) {
+export function Drawer({
+  open,
+  onClose,
+  title,
+  subtitle,
+  icon: Icon = Layers,
+  footer,
+  children,
+}) {
   return (
     <AnimatePresence>
       {open && (
@@ -9,7 +17,7 @@ export function Drawer({ open, onClose, title, subtitle, icon: Icon = Layers, fo
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
+          className="fixed inset-0 !m-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
           onClick={onClose}
         >
           <motion.div
@@ -28,7 +36,9 @@ export function Drawer({ open, onClose, title, subtitle, icon: Icon = Layers, fo
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-base font-display font-semibold truncate">{title}</h2>
+                  <h2 className="text-base font-display font-semibold truncate">
+                    {title}
+                  </h2>
                   {subtitle && (
                     <p className="text-[11px] text-[var(--text-secondary)] font-mono truncate">
                       {subtitle}
@@ -52,7 +62,11 @@ export function Drawer({ open, onClose, title, subtitle, icon: Icon = Layers, fo
             {/* Footer */}
             <div className="px-6 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-sidebar)] flex items-center justify-end gap-2 shrink-0">
               {footer || (
-                <button type="button" onClick={onClose} className="btn-ghost px-4 py-2 text-xs">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn-ghost px-4 py-2 text-xs"
+                >
                   Close Inspector
                 </button>
               )}

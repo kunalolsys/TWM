@@ -57,13 +57,13 @@ export function ReportPage({ type, title, columns, defaultStage }) {
       ...(fromDate ? { fromDate } : {}),
       ...(toDate ? { toDate } : {}),
     }),
-    [search, page, limit, sortField, sortDir, stage, fromDate, toDate]
+    [search, page, limit, sortField, sortDir, stage, fromDate, toDate],
   );
 
   const { data, meta, loading, refresh } = useQueryResource(
     `/reports/${type}`,
     queryParams,
-    [type, stage, ctx.branchTick]
+    [type, stage, ctx.branchTick],
   );
 
   const loadPrefs = useCallback(async () => {
@@ -85,9 +85,12 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         silentError: true,
       });
       const d = pref?.data || {};
-      if (Array.isArray(d.columnOrder) && d.columnOrder.length) setColumnOrder(d.columnOrder);
-      if (d.columnVisibility && typeof d.columnVisibility === "object") setColumnVisibility(d.columnVisibility);
-      if (d.pinnedColumns && typeof d.pinnedColumns === "object") setPinned(d.pinnedColumns);
+      if (Array.isArray(d.columnOrder) && d.columnOrder.length)
+        setColumnOrder(d.columnOrder);
+      if (d.columnVisibility && typeof d.columnVisibility === "object")
+        setColumnVisibility(d.columnVisibility);
+      if (d.pinnedColumns && typeof d.pinnedColumns === "object")
+        setPinned(d.pinnedColumns);
     } catch {}
   }, [type, storageKey]);
 
@@ -153,7 +156,9 @@ export function ReportPage({ type, title, columns, defaultStage }) {
   };
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -177,15 +182,21 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         id: c.accessorKey || c.id,
         meta: { pinned: pinned[c.accessorKey || c.id] },
       })),
-    [columns, pinned]
+    [columns, pinned],
   );
 
   const availableStages =
-    type === "tailoring" ? TAILORING_STAGES : type === "alterations" ? ALTERATION_STAGES : [];
+    type === "tailoring"
+      ? TAILORING_STAGES
+      : type === "alterations"
+        ? ALTERATION_STAGES
+        : [];
 
   const updateRowStage = async (row, nextStage) => {
     const ep =
-      type === "tailoring" ? `/tailoring/${row._id}/stage` : `/alterations/${row._id}/stage`;
+      type === "tailoring"
+        ? `/tailoring/${row._id}/stage`
+        : `/alterations/${row._id}/stage`;
     try {
       await apiClient.patch(ep, { stage: nextStage });
       toast.success(`Moved to ${statusMeta(nextStage).label}`);
@@ -200,7 +211,8 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         <div>
           <h1 className="text-2xl font-display font-semibold">{title}</h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Backend sorting • Drag columns to reorder • Hide/show & pin saved automatically
+            Backend sorting • Drag columns to reorder • Hide/show & pin saved
+            automatically
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +252,11 @@ export function ReportPage({ type, title, columns, defaultStage }) {
           <button
             type="button"
             onClick={() =>
-              navigate(type === "tailoring" ? "/reports/tailoring" : "/reports/alterations")
+              navigate(
+                type === "tailoring"
+                  ? "/reports/tailoring"
+                  : "/reports/alterations",
+              )
             }
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
               !stage
@@ -258,7 +274,7 @@ export function ReportPage({ type, title, columns, defaultStage }) {
                 navigate(
                   type === "tailoring"
                     ? `/tailoring/queues/${st}`
-                    : `/alteration/queues/${st}`
+                    : `/alteration/queues/${st}`,
                 )
               }
               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
@@ -292,7 +308,10 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         limit={limit}
         total={meta.total || 0}
         onPageChange={setPage}
-        onLimitChange={(sz) => { setLimit(sz); setPage(1); }}
+        onLimitChange={(sz) => {
+          setLimit(sz);
+          setPage(1);
+        }}
       />
 
       <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">

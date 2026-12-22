@@ -26,7 +26,8 @@ export class ErrorBoundary extends React.Component {
             <div className="space-y-1">
               <h2 className="text-lg font-bold">Workspace Recovery</h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                {this.state.error?.message || "An unexpected UI error occurred."}
+                {this.state.error?.message ||
+                  "An unexpected UI error occurred."}
               </p>
             </div>
             <button

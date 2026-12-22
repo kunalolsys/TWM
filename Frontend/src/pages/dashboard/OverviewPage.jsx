@@ -14,7 +14,15 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { ArrowUpRight, Plus, Scissors, Wand2, Truck, QrCode, ShieldCheck } from "lucide-react";
+import {
+  ArrowUpRight,
+  Plus,
+  Scissors,
+  Wand2,
+  Truck,
+  QrCode,
+  ShieldCheck,
+} from "lucide-react";
 import { apiClient } from "../../api/apiClient";
 import { currency, shortDate, statusMeta } from "../../utils/formatters";
 import { CardSkeleton } from "../../components/ui/Loader";
@@ -61,11 +69,20 @@ export function OverviewPage() {
     setLoading(true);
     Promise.all([
       apiClient
-        .get("/dashboard/summary", { skipGlobalLoader: true, silentError: true })
-        .then((r) => { if (r?.data?.kpis) setKpis(r.data.kpis); })
+        .get("/dashboard/summary", {
+          skipGlobalLoader: true,
+          silentError: true,
+        })
+        .then((r) => {
+          if (r?.data?.kpis) setKpis(r.data.kpis);
+        })
         .catch(() => {}),
       apiClient
-        .get("/reports/manual-bills", { params: { page: 1, limit: 6 }, skipGlobalLoader: true, silentError: true })
+        .get("/reports/manual-bills", {
+          params: { page: 1, limit: 6 },
+          skipGlobalLoader: true,
+          silentError: true,
+        })
         .then((r) => setRecentBills(Array.isArray(r?.data) ? r.data : []))
         .catch(() => {}),
     ]).finally(() => setLoading(false));
@@ -75,7 +92,10 @@ export function OverviewPage() {
     load();
   }, [load, ctx.branchTick]);
 
-  const recentTotal = recentBills.reduce((s, b) => s + Number(b?.netAmount || 0), 0);
+  const recentTotal = recentBills.reduce(
+    (s, b) => s + Number(b?.netAmount || 0),
+    0,
+  );
 
   const cards = [
     {
@@ -128,19 +148,41 @@ export function OverviewPage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => navigate("/billing/new")} className="btn-pine px-4 py-2 rounded-full text-xs">
+          <button
+            type="button"
+            onClick={() => navigate("/billing/new")}
+            className="btn-pine px-4 py-2 rounded-full text-xs"
+          >
             <Plus className="w-3.5 h-3.5" /> New Bill
           </button>
-          <button type="button" onClick={() => navigate("/tailoring/new")} className="btn-ghost px-3.5 py-2 rounded-full text-xs">
-            <Scissors className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" /> Tailoring
+          <button
+            type="button"
+            onClick={() => navigate("/tailoring/new")}
+            className="btn-ghost px-3.5 py-2 rounded-full text-xs"
+          >
+            <Scissors className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />{" "}
+            Tailoring
           </button>
-          <button type="button" onClick={() => navigate("/alteration/new")} className="btn-ghost px-3.5 py-2 rounded-full text-xs">
+          <button
+            type="button"
+            onClick={() => navigate("/alteration/new")}
+            className="btn-ghost px-3.5 py-2 rounded-full text-xs"
+          >
             <Wand2 className="w-3.5 h-3.5 text-[#b45309]" /> Alteration
           </button>
-          <button type="button" onClick={() => navigate("/gate-passes/new")} className="btn-ghost px-3.5 py-2 rounded-full text-xs">
-            <Truck className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" /> Gate Pass
+          <button
+            type="button"
+            onClick={() => navigate("/gate-passes/new")}
+            className="btn-ghost px-3.5 py-2 rounded-full text-xs"
+          >
+            <Truck className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />{" "}
+            Gate Pass
           </button>
-          <button type="button" onClick={() => navigate("/returns/scan")} className="btn-ghost px-3.5 py-2 rounded-full text-xs">
+          <button
+            type="button"
+            onClick={() => navigate("/returns/scan")}
+            className="btn-ghost px-3.5 py-2 rounded-full text-xs"
+          >
             <QrCode className="w-3.5 h-3.5 text-[#b45309]" /> Return Scan
           </button>
         </div>
@@ -164,11 +206,15 @@ export function OverviewPage() {
                 <span>{c.label}</span>
                 <ArrowUpRight className={`w-4 h-4 ${c.accent}`} />
               </div>
-              <div className="text-2xl font-display font-semibold tabular-nums">{c.value}</div>
+              <div className="text-2xl font-display font-semibold tabular-nums">
+                {c.value}
+              </div>
               <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
                 <div className={`h-full rounded-full ${c.bar} ${c.pct}`} />
               </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">{c.sub}</div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {c.sub}
+              </div>
             </motion.button>
           ))}
         </div>
@@ -178,8 +224,12 @@ export function OverviewPage() {
         <div className="lg:col-span-8 apex-card p-6 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-display font-semibold">Activity Flow</h2>
-              <p className="text-xs text-[var(--text-secondary)]">Manual bills vs studio bookings</p>
+              <h2 className="text-lg font-display font-semibold">
+                Activity Flow
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Manual bills vs studio bookings
+              </p>
             </div>
             <div className="flex items-center gap-1 p-1 rounded-full bg-[var(--bg-subtle)]">
               {["7D", "30D"].map((opt) => (
@@ -188,7 +238,9 @@ export function OverviewPage() {
                   type="button"
                   onClick={() => setRange(opt)}
                   className={`px-3.5 py-1 rounded-full text-xs font-semibold transition ${
-                    range === opt ? "bg-[var(--bg-surface)] text-[#1b4332] dark:text-[#52b788] shadow-xs" : "text-[var(--text-secondary)]"
+                    range === opt
+                      ? "bg-[var(--bg-surface)] text-[#1b4332] dark:text-[#52b788] shadow-xs"
+                      : "text-[var(--text-secondary)]"
                   }`}
                 >
                   {opt}
@@ -199,19 +251,57 @@ export function OverviewPage() {
 
           <div className="w-full min-w-0">
             <ResponsiveContainer width="100%" height={280}>
-              <ComposedChart data={VOLUME_SERIES[range]} margin={{ top: 10, right: 10, left: -18, bottom: 0 }}>
+              <ComposedChart
+                data={VOLUME_SERIES[range]}
+                margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
+              >
                 <defs>
                   <linearGradient id="pineArea" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#1b4332" stopOpacity={0.22} />
                     <stop offset="95%" stopColor="#1b4332" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-hairline)" vertical={false} />
-                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="var(--text-secondary)" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-hairline)", borderRadius: "12px", fontSize: "12px" }} />
-                <Area type="monotone" dataKey="bills" name="Manual Bills" stroke="#1b4332" strokeWidth={2.4} fill="url(#pineArea)" />
-                <Bar dataKey="studio" name="Studio Orders" fill="#b45309" radius={[6, 6, 0, 0]} barSize={16} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-hairline)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  stroke="var(--text-secondary)"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="var(--text-secondary)"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-hairline)",
+                    borderRadius: "12px",
+                    fontSize: "12px",
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="bills"
+                  name="Manual Bills"
+                  stroke="#1b4332"
+                  strokeWidth={2.4}
+                  fill="url(#pineArea)"
+                />
+                <Bar
+                  dataKey="studio"
+                  name="Studio Orders"
+                  fill="#b45309"
+                  radius={[6, 6, 0, 0]}
+                  barSize={16}
+                />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -220,12 +310,20 @@ export function OverviewPage() {
         <div className="lg:col-span-4 apex-card p-6 flex flex-col justify-between space-y-4">
           <div>
             <h2 className="text-lg font-display font-semibold">Payment Mix</h2>
-            <p className="text-xs text-[var(--text-secondary)]">Settlement mode share</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Settlement mode share
+            </p>
           </div>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={PAYMENT_MIX} dataKey="value" innerRadius={48} outerRadius={74} paddingAngle={4}>
+                <Pie
+                  data={PAYMENT_MIX}
+                  dataKey="value"
+                  innerRadius={48}
+                  outerRadius={74}
+                  paddingAngle={4}
+                >
                   {PAYMENT_MIX.map((entry) => (
                     <Cell key={entry.name} fill={entry.color} />
                   ))}
@@ -236,9 +334,16 @@ export function OverviewPage() {
           </div>
           <div className="grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
             {PAYMENT_MIX.map((p) => (
-              <div key={p.name} className="p-2 rounded-xl bg-[var(--bg-subtle)]">
-                <div className="font-bold" style={{ color: p.color }}>{p.value}%</div>
-                <div className="text-[11px] text-[var(--text-secondary)]">{p.name}</div>
+              <div
+                key={p.name}
+                className="p-2 rounded-xl bg-[var(--bg-subtle)]"
+              >
+                <div className="font-bold" style={{ color: p.color }}>
+                  {p.value}%
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)]">
+                  {p.name}
+                </div>
               </div>
             ))}
           </div>
@@ -248,7 +353,11 @@ export function OverviewPage() {
       <div className="apex-card p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-display font-semibold">Recent Bills</h2>
-          <button type="button" onClick={() => navigate("/reports/manual-bills")} className="text-xs font-semibold text-[#1b4332] dark:text-[#52b788] hover:underline">
+          <button
+            type="button"
+            onClick={() => navigate("/reports/manual-bills")}
+            className="text-xs font-semibold text-[#1b4332] dark:text-[#52b788] hover:underline"
+          >
             View all →
           </button>
         </div>
@@ -256,22 +365,31 @@ export function OverviewPage() {
         <div className="divide-y divide-[var(--border-hairline)] tabular-nums">
           {recentBills.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--text-secondary)]">
-              No manual bills yet. Click <strong>New Bill</strong> above to add one.
+              No manual bills yet. Click <strong>New Bill</strong> above to add
+              one.
             </div>
           ) : (
             recentBills.map((b) => {
               const st = statusMeta(b.status || "Completed");
               return (
-                <div key={b._id} className="py-3 flex items-center justify-between gap-3">
+                <div
+                  key={b._id}
+                  className="py-3 flex items-center justify-between gap-3"
+                >
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold truncate">{b.orderId}</div>
+                    <div className="text-xs font-semibold truncate">
+                      {b.orderId}
+                    </div>
                     <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                      {b.customer?.name || b.customer?.phone || b.paymentMode} • {shortDate(b.createdAt)}
+                      {b.customer?.name || b.customer?.phone || b.paymentMode} •{" "}
+                      {shortDate(b.createdAt)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">
                     <span className={`apex-pill ${st.cls}`}>{st.label}</span>
-                    <span className="text-xs font-bold">{currency(b.netAmount)}</span>
+                    <span className="text-xs font-bold">
+                      {currency(b.netAmount)}
+                    </span>
                   </div>
                 </div>
               );
@@ -284,7 +402,11 @@ export function OverviewPage() {
             <ShieldCheck className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />
             Universal Query Mediator Linked
           </span>
-          <button type="button" onClick={() => navigate("/system/mediator")} className="font-semibold text-[#b45309] hover:underline">
+          <button
+            type="button"
+            onClick={() => navigate("/system/mediator")}
+            className="font-semibold text-[#b45309] hover:underline"
+          >
             Open Mediator Console →
           </button>
         </div>

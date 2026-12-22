@@ -31,7 +31,13 @@ const schema = Yup.object({
 
 export function AlterationBookingPage() {
   const navigate = useNavigate();
-  const [draft, setDraft] = useState({ barcode: "", itemName: "SUIT", itemDesc: "", qty: 1, tailorName: "" });
+  const [draft, setDraft] = useState({
+    barcode: "",
+    itemName: "SUIT",
+    itemDesc: "",
+    qty: 1,
+    tailorName: "",
+  });
   const [items, setItems] = useState([]);
 
   const formik = useFormik({
@@ -70,9 +76,13 @@ export function AlterationBookingPage() {
         toast.success(`Alteration ${values.alteringNo} saved`);
         setItems([]);
         resetForm({
-          values: { ...formik.initialValues, alteringNo: `AB-${Date.now().toString().slice(-6)}` },
+          values: {
+            ...formik.initialValues,
+            alteringNo: `AB-${Date.now().toString().slice(-6)}`,
+          },
         });
-      } catch {} finally {
+      } catch {
+      } finally {
         setSubmitting(false);
       }
     },
@@ -80,8 +90,21 @@ export function AlterationBookingPage() {
 
   const addLine = () => {
     if (!draft.barcode.trim()) return toast.error("Barcode is required");
-    setItems((p) => [...p, { ...draft, barcode: draft.barcode.trim(), qty: Math.max(1, Number(draft.qty || 1)) }]);
-    setDraft({ barcode: "", itemName: "SUIT", itemDesc: "", qty: 1, tailorName: "" });
+    setItems((p) => [
+      ...p,
+      {
+        ...draft,
+        barcode: draft.barcode.trim(),
+        qty: Math.max(1, Number(draft.qty || 1)),
+      },
+    ]);
+    setDraft({
+      barcode: "",
+      itemName: "SUIT",
+      itemDesc: "",
+      qty: 1,
+      tailorName: "",
+    });
   };
 
   return (
@@ -92,29 +115,65 @@ export function AlterationBookingPage() {
             <Wand2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-display font-semibold">Alteration Booking Form</h1>
-            <p className="text-xs text-[var(--text-secondary)]">Complete AlterationOrder schema with Formik + Yup validation</p>
+            <h1 className="text-2xl font-display font-semibold">
+              Alteration Booking Form
+            </h1>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Complete AlterationOrder schema with Formik + Yup validation
+            </p>
           </div>
         </div>
-        <button type="button" onClick={() => navigate("/alteration/queues/booked")} className="btn-ghost px-3.5 py-2 text-xs">
+        <button
+          type="button"
+          onClick={() => navigate("/alteration/queues/booked")}
+          className="btn-ghost px-3.5 py-2 text-xs"
+        >
           Booking List →
         </button>
       </div>
 
-      <form onSubmit={formik.handleSubmit} noValidate className="apex-card p-5 space-y-5">
+      <form
+        onSubmit={formik.handleSubmit}
+        noValidate
+        className="apex-card p-5 space-y-5"
+      >
         <FormSection title="Reference & Assignment">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <FormField label="Altering No" required error={formik.touched.alteringNo && formik.errors.alteringNo}>
-              <FormInput name="alteringNo" value={formik.values.alteringNo} onChange={formik.handleChange} onBlur={formik.handleBlur} />
+            <FormField
+              label="Altering No"
+              required
+              error={formik.touched.alteringNo && formik.errors.alteringNo}
+            >
+              <FormInput
+                name="alteringNo"
+                value={formik.values.alteringNo}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+              />
             </FormField>
             <FormField label="Invoice No">
-              <FormInput name="invoiceNo" value={formik.values.invoiceNo} onChange={formik.handleChange} placeholder="INV-2026-88" />
+              <FormInput
+                name="invoiceNo"
+                value={formik.values.invoiceNo}
+                onChange={formik.handleChange}
+                placeholder="INV-2026-88"
+              />
             </FormField>
             <FormField label="Receipt No">
-              <FormInput name="receiptNo" value={formik.values.receiptNo} onChange={formik.handleChange} placeholder="RCP-01" />
+              <FormInput
+                name="receiptNo"
+                value={formik.values.receiptNo}
+                onChange={formik.handleChange}
+                placeholder="RCP-01"
+              />
             </FormField>
             <FormField label="Tailor Name">
-              <FormInput name="tailorName" value={formik.values.tailorName} onChange={formik.handleChange} placeholder="Master Farooq" />
+              <FormInput
+                name="tailorName"
+                value={formik.values.tailorName}
+                onChange={formik.handleChange}
+                placeholder="Master Farooq"
+              />
             </FormField>
             <FormField label="Initial Stage">
               <FormSelect
@@ -136,20 +195,60 @@ export function AlterationBookingPage() {
         <FormSection title="Customer Details">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <FormField label="Customer Name">
-              <FormInput name="customerName" value={formik.values.customerName} onChange={formik.handleChange} placeholder="Full name" />
+              <FormInput
+                name="customerName"
+                value={formik.values.customerName}
+                onChange={formik.handleChange}
+                placeholder="Full name"
+              />
             </FormField>
-            <FormField label="Customer Phone" required error={formik.touched.customerPhone && formik.errors.customerPhone}>
-              <FormPhoneInput name="customerPhone" value={formik.values.customerPhone} onChange={formik.handleChange} onBlur={formik.handleBlur} />
+            <FormField
+              label="Customer Phone"
+              required
+              error={
+                formik.touched.customerPhone && formik.errors.customerPhone
+              }
+            >
+              <FormPhoneInput
+                name="customerPhone"
+                value={formik.values.customerPhone}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+              />
             </FormField>
-            <FormField label="Customer Email" error={formik.touched.customerEmail && formik.errors.customerEmail}>
-              <FormInput type="email" name="customerEmail" value={formik.values.customerEmail} onChange={formik.handleChange} onBlur={formik.handleBlur} placeholder="customer@email.com" />
+            <FormField
+              label="Customer Email"
+              error={
+                formik.touched.customerEmail && formik.errors.customerEmail
+              }
+            >
+              <FormInput
+                type="email"
+                name="customerEmail"
+                value={formik.values.customerEmail}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder="customer@email.com"
+              />
             </FormField>
             <FormField label="Balance Charges (₹)">
-              <FormInput type="number" min={0} name="balanceAmount" value={formik.values.balanceAmount} onChange={formik.handleChange} />
+              <FormInput
+                type="number"
+                min={0}
+                name="balanceAmount"
+                value={formik.values.balanceAmount}
+                onChange={formik.handleChange}
+              />
             </FormField>
           </div>
           <FormField label="Customer Address">
-            <FormTextarea rows={2} name="customerAddress" value={formik.values.customerAddress} onChange={formik.handleChange} placeholder="Street, City, PIN" />
+            <FormTextarea
+              rows={2}
+              name="customerAddress"
+              value={formik.values.customerAddress}
+              onChange={formik.handleChange}
+              placeholder="Street, City, PIN"
+            />
           </FormField>
         </FormSection>
 
@@ -168,21 +267,52 @@ export function AlterationBookingPage() {
           >
             <div className="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
               <FormField label="Barcode">
-                <FormInput value={draft.barcode} onChange={(e) => setDraft({ ...draft, barcode: e.target.value })} placeholder="Scan tag" />
+                <FormInput
+                  value={draft.barcode}
+                  onChange={(e) =>
+                    setDraft({ ...draft, barcode: e.target.value })
+                  }
+                  placeholder="Scan tag"
+                />
               </FormField>
               <FormField label="Item Name">
-                <FormInput value={draft.itemName} onChange={(e) => setDraft({ ...draft, itemName: e.target.value })} />
+                <FormInput
+                  value={draft.itemName}
+                  onChange={(e) =>
+                    setDraft({ ...draft, itemName: e.target.value })
+                  }
+                />
               </FormField>
               <FormField label="Description">
-                <FormInput value={draft.itemDesc} onChange={(e) => setDraft({ ...draft, itemDesc: e.target.value })} placeholder="Sleeve trim" />
+                <FormInput
+                  value={draft.itemDesc}
+                  onChange={(e) =>
+                    setDraft({ ...draft, itemDesc: e.target.value })
+                  }
+                  placeholder="Sleeve trim"
+                />
               </FormField>
               <FormField label="Qty">
-                <FormInput type="number" min={1} value={draft.qty} onChange={(e) => setDraft({ ...draft, qty: e.target.value })} />
+                <FormInput
+                  type="number"
+                  min={1}
+                  value={draft.qty}
+                  onChange={(e) => setDraft({ ...draft, qty: e.target.value })}
+                />
               </FormField>
               <FormField label="Tailor">
-                <FormInput value={draft.tailorName} onChange={(e) => setDraft({ ...draft, tailorName: e.target.value })} />
+                <FormInput
+                  value={draft.tailorName}
+                  onChange={(e) =>
+                    setDraft({ ...draft, tailorName: e.target.value })
+                  }
+                />
               </FormField>
-              <button type="button" onClick={addLine} className="btn-pine py-2.5 px-4 text-xs">
+              <button
+                type="button"
+                onClick={addLine}
+                className="btn-pine py-2.5 px-4 text-xs"
+              >
                 <Plus className="w-3.5 h-3.5" /> Add
               </button>
             </div>
@@ -190,14 +320,37 @@ export function AlterationBookingPage() {
         </FormSection>
 
         <FormField label="Measurement Details">
-          <FormTextarea rows={2} name="measurementDetails" value={formik.values.measurementDetails} onChange={formik.handleChange} placeholder="Fitting notes..." />
+          <FormTextarea
+            rows={2}
+            name="measurementDetails"
+            value={formik.values.measurementDetails}
+            onChange={formik.handleChange}
+            placeholder="Fitting notes..."
+          />
         </FormField>
 
-        <FormActionsBar left={<span>Staged items: <strong>{items.length}</strong></span>}>
-          <button type="button" onClick={() => { formik.resetForm(); setItems([]); }} className="btn-ghost px-4 py-2.5 text-xs">
+        <FormActionsBar
+          left={
+            <span>
+              Staged items: <strong>{items.length}</strong>
+            </span>
+          }
+        >
+          <button
+            type="button"
+            onClick={() => {
+              formik.resetForm();
+              setItems([]);
+            }}
+            className="btn-ghost px-4 py-2.5 text-xs"
+          >
             Reset Form
           </button>
-          <button type="submit" disabled={formik.isSubmitting} className="btn-pine px-6 py-2.5 text-xs">
+          <button
+            type="submit"
+            disabled={formik.isSubmitting}
+            className="btn-pine px-6 py-2.5 text-xs"
+          >
             {formik.isSubmitting ? "Saving..." : "Submit Alteration"}
           </button>
         </FormActionsBar>

@@ -25,7 +25,9 @@ export function CommandPalette({ open, onClose }) {
   const results = FLAT_COMMAND_ITEMS.filter(
     (it) =>
       can(it.perm) &&
-      `${it.group} ${it.label} ${it.path}`.toLowerCase().includes(query.trim().toLowerCase())
+      `${it.group} ${it.label} ${it.path}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
   );
 
   return (

@@ -2,7 +2,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Cpu, Play } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
-import { FormField, FormInput, FormSelect } from "../../components/form/FormKit";
+import {
+  FormField,
+  FormInput,
+  FormSelect,
+} from "../../components/form/FormKit";
 
 const RESOURCES = [
   "manual-bills",
@@ -58,9 +62,12 @@ export function MediatorConsolePage() {
             <Cpu className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-display font-bold">Universal API Query Mediator Console</h1>
+            <h1 className="text-xl font-display font-bold">
+              Universal API Query Mediator Console
+            </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Test live mediated queries across MongoDB, MySQL, Postgres, SQL & REST dialects via POST /api/query
+              Test live mediated queries across MongoDB, MySQL, Postgres, SQL &
+              REST dialects via POST /api/query
             </p>
           </div>
         </div>
@@ -96,10 +103,12 @@ export function MediatorConsolePage() {
           <FormSelect
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            options={["mongodb", "mysql", "postgres", "sql", "rest"].map((t) => ({
-              value: t,
-              label: t,
-            }))}
+            options={["mongodb", "mysql", "postgres", "sql", "rest"].map(
+              (t) => ({
+                value: t,
+                label: t,
+              }),
+            )}
           />
         </FormField>
         <FormField label="Search Keyword">

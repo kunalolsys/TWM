@@ -108,7 +108,7 @@ export function downloadRowsAsCsv(filename, rows = []) {
         if (k !== "__v") set.add(k);
       });
       return set;
-    }, new Set())
+    }, new Set()),
   );
 
   const escapeCell = (val) => {

@@ -1,6 +1,16 @@
 import { useMemo, useState } from "react";
-import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
 import {
   SortableContext,
   horizontalListSortingStrategy,
@@ -26,10 +36,17 @@ import {
   ChevronsRight,
 } from "lucide-react";
 
-function DraggableHeader({ header, onTogglePin, sortField, sortDir, onSortChange }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
-    id: header.id,
-  });
+function DraggableHeader({
+  header,
+  onTogglePin,
+  sortField,
+  sortDir,
+  onSortChange,
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition } =
+    useSortable({
+      id: header.id,
+    });
   const pinned = header.column.columnDef.meta?.pinned;
   const isSorted = sortField === header.id;
   const style = {
@@ -66,7 +83,9 @@ function DraggableHeader({ header, onTogglePin, sortField, sortDir, onSortChange
           className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] transition"
           title="Sort on backend"
         >
-          <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+          <span>
+            {flexRender(header.column.columnDef.header, header.getContext())}
+          </span>
           {isSorted ? (
             sortDir === "asc" ? (
               <ArrowUp className="w-3 h-3 text-[#1b4332] dark:text-[#52b788]" />
@@ -85,7 +104,9 @@ function DraggableHeader({ header, onTogglePin, sortField, sortDir, onSortChange
               onTogglePin(header.id);
             }}
             className={`ml-auto transition ${
-              pinned ? "text-[#1b4332] dark:text-[#52b788]" : "opacity-30 hover:opacity-90"
+              pinned
+                ? "text-[#1b4332] dark:text-[#52b788]"
+                : "opacity-30 hover:opacity-90"
             }`}
             title="Pin column left"
           >
@@ -121,7 +142,7 @@ export function DataTable({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
 
   const orderedColumns = useMemo(() => {
@@ -140,7 +161,8 @@ export function DataTable({
     columns: orderedColumns,
     state: { columnVisibility },
     onColumnVisibilityChange: (updater) => {
-      const next = typeof updater === "function" ? updater(columnVisibility) : updater;
+      const next =
+        typeof updater === "function" ? updater(columnVisibility) : updater;
       onColumnVisibilityChange?.(next);
     },
     getCoreRowModel: getCoreRowModel(),
@@ -157,7 +179,10 @@ export function DataTable({
   };
 
   const colSpanCount = (orderedColumns.length || 1) + (onRowClick ? 1 : 0);
-  const totalPages = Math.max(1, Math.ceil((total || safeData.length) / (limit || 10)));
+  const totalPages = Math.max(
+    1,
+    Math.ceil((total || safeData.length) / (limit || 10)),
+  );
   const pageNumbers = useMemo(() => {
     const start = Math.max(1, page - 2);
     const end = Math.min(totalPages, start + 4);
@@ -171,7 +196,11 @@ export function DataTable({
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[var(--border-hairline)] shrink-0">
         <div className="relative flex items-center gap-2">
-          <button type="button" onClick={() => setPickerOpen((o) => !o)} className="btn-ghost px-3 py-1.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setPickerOpen((o) => !o)}
+            className="btn-ghost px-3 py-1.5 text-xs"
+          >
             <SlidersHorizontal className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />
             <span>Columns</span>
           </button>
@@ -194,7 +223,9 @@ export function DataTable({
                       className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--bg-subtle)] transition"
                     >
                       <span className="capitalize">{col.id}</span>
-                      {visible && <Check className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />}
+                      {visible && (
+                        <Check className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />
+                      )}
                     </button>
                   );
                 })}
@@ -205,13 +236,23 @@ export function DataTable({
 
         <div className="flex items-center gap-2">
           {onRefresh && (
-            <button type="button" onClick={onRefresh} className="btn-ghost px-3 py-1.5 text-xs">
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="btn-ghost px-3 py-1.5 text-xs"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+              />
               <span>Refresh</span>
             </button>
           )}
           {onOpenImportExport && (
-            <button type="button" onClick={onOpenImportExport} className="btn-pine px-3.5 py-1.5 text-xs">
+            <button
+              type="button"
+              onClick={onOpenImportExport}
+              className="btn-pine px-3.5 py-1.5 text-xs"
+            >
               <Download className="w-3.5 h-3.5" />
               <span>Import / Export</span>
             </button>
@@ -221,11 +262,19 @@ export function DataTable({
 
       {/* Fixed-height Body Container (10 rows visible, internal scroll if limit > 10) */}
       <div className="overflow-x-auto overflow-y-auto h-[480px]">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
           <table className="w-full border-collapse tabular-nums">
             <thead>
               {table.getHeaderGroups().map((hg) => (
-                <SortableContext key={hg.id} items={hg.headers.map((h) => h.id)} strategy={horizontalListSortingStrategy}>
+                <SortableContext
+                  key={hg.id}
+                  items={hg.headers.map((h) => h.id)}
+                  strategy={horizontalListSortingStrategy}
+                >
                   <tr>
                     {hg.headers.map((h) => (
                       <DraggableHeader
@@ -257,7 +306,10 @@ export function DataTable({
                 ))
               ) : table.getRowModel().rows.length === 0 ? (
                 <tr>
-                  <td colSpan={colSpanCount} className="py-20 px-4 text-center text-sm text-[var(--text-secondary)]">
+                  <td
+                    colSpan={colSpanCount}
+                    className="py-20 px-4 text-center text-sm text-[var(--text-secondary)]"
+                  >
                     No records matched the current filter.
                   </td>
                 </tr>
@@ -273,8 +325,14 @@ export function DataTable({
                     }`}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-4 py-2.5 text-sm whitespace-nowrap">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      <td
+                        key={cell.id}
+                        className="px-4 py-2.5 text-sm whitespace-nowrap"
+                      >
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
                       </td>
                     ))}
                     {onRowClick && (
@@ -297,7 +355,8 @@ export function DataTable({
             <span>
               Showing{" "}
               <strong className="text-[var(--text-primary)]">
-                {total === 0 ? 0 : (page - 1) * limit + 1}–{Math.min(page * limit, total)}
+                {total === 0 ? 0 : (page - 1) * limit + 1}–
+                {Math.min(page * limit, total)}
               </strong>{" "}
               of <strong className="text-[var(--text-primary)]">{total}</strong>
             </span>
@@ -353,13 +412,19 @@ export function DataTable({
                   {page === num && (
                     <motion.span
                       layoutId="activePagePill"
-                      transition={{ type: "spring", stiffness: 460, damping: 30 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 460,
+                        damping: 30,
+                      }}
                       className="absolute inset-0 rounded-lg bg-[#1b4332] shadow-sm"
                     />
                   )}
                   <span
                     className={`relative z-10 ${
-                      page === num ? "text-white" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      page === num
+                        ? "text-white"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     {num}

@@ -17,10 +17,18 @@ export function UnauthorizedPage({ perm }) {
           <ShieldAlert className="w-8 h-8" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-rose-600">403 • Access Restricted</p>
-          <h1 className="text-2xl font-display font-semibold">Permission Denied</h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-rose-600">
+            403 • Access Restricted
+          </p>
+          <h1 className="text-2xl font-display font-semibold">
+            Permission Denied
+          </h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Aapke current role (<strong className="text-[var(--text-primary)]">{user?.role || "staff"}</strong>) ko is page ko access karne ki permission nahi hai.
+            Aapke current role (
+            <strong className="text-[var(--text-primary)]">
+              {user?.role || "staff"}
+            </strong>
+            ) ko is page ko access karne ki permission nahi hai.
             {perm && (
               <span className="block mt-1 font-mono text-[11px] text-rose-600 bg-rose-50 dark:bg-rose-500/10 py-1 px-2 rounded-lg">
                 Required: {perm}
@@ -29,12 +37,19 @@ export function UnauthorizedPage({ perm }) {
           </p>
         </div>
         <div className="flex items-center justify-center gap-2.5 pt-2">
-          <button type="button" onClick={() => navigate("/")} className="btn-pine px-4 py-2 text-xs">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="btn-pine px-4 py-2 text-xs"
+          >
             <Home className="w-3.5 h-3.5" /> Back to Safety
           </button>
           <button
             type="button"
-            onClick={async () => { await logout(); navigate("/login", { replace: true }); }}
+            onClick={async () => {
+              await logout();
+              navigate("/login", { replace: true });
+            }}
             className="btn-ghost px-4 py-2 text-xs text-rose-600"
           >
             <LogOut className="w-3.5 h-3.5" /> Switch Account

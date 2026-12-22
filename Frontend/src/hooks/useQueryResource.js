@@ -24,7 +24,11 @@ export function useQueryResource(url, params = {}, deps = []) {
         skipGlobalLoader: true,
         silentError: true,
       });
-      const rows = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+      const rows = Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+          ? res
+          : [];
       setData(rows);
       if (res?.meta) {
         setMeta({

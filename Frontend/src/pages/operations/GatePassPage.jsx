@@ -24,7 +24,12 @@ const schema = Yup.object({
 
 export function GatePassPage() {
   const navigate = useNavigate();
-  const [draft, setDraft] = useState({ barcode: "", itemName: "COAT", itemDesc: "", quantity: 1 });
+  const [draft, setDraft] = useState({
+    barcode: "",
+    itemName: "COAT",
+    itemDesc: "",
+    quantity: 1,
+  });
   const [items, setItems] = useState([]);
 
   const formik = useFormik({
@@ -41,9 +46,13 @@ export function GatePassPage() {
         toast.success(`Gate pass ${values.gatePassNo} issued`);
         setItems([]);
         resetForm({
-          values: { ...formik.initialValues, gatePassNo: `GP-${Date.now().toString().slice(-6)}` },
+          values: {
+            ...formik.initialValues,
+            gatePassNo: `GP-${Date.now().toString().slice(-6)}`,
+          },
         });
-      } catch {} finally {
+      } catch {
+      } finally {
         setSubmitting(false);
       }
     },
@@ -51,7 +60,14 @@ export function GatePassPage() {
 
   const addLine = () => {
     if (!draft.barcode.trim()) return toast.error("Barcode is required");
-    setItems((p) => [...p, { ...draft, barcode: draft.barcode.trim(), quantity: Math.max(1, Number(draft.quantity || 1)) }]);
+    setItems((p) => [
+      ...p,
+      {
+        ...draft,
+        barcode: draft.barcode.trim(),
+        quantity: Math.max(1, Number(draft.quantity || 1)),
+      },
+    ]);
     setDraft({ barcode: "", itemName: "COAT", itemDesc: "", quantity: 1 });
   };
 
@@ -63,26 +79,65 @@ export function GatePassPage() {
             <Truck className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-display font-semibold">New Gate Pass</h1>
-            <p className="text-xs text-[var(--text-secondary)]">Complete GatePass schema with Formik + Yup validation</p>
+            <h1 className="text-2xl font-display font-semibold">
+              New Gate Pass
+            </h1>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Complete GatePass schema with Formik + Yup validation
+            </p>
           </div>
         </div>
-        <button type="button" onClick={() => navigate("/reports/gate-passes")} className="btn-ghost px-3.5 py-2 text-xs">
+        <button
+          type="button"
+          onClick={() => navigate("/reports/gate-passes")}
+          className="btn-ghost px-3.5 py-2 text-xs"
+        >
           Gate Pass Details →
         </button>
       </div>
 
-      <form onSubmit={formik.handleSubmit} noValidate className="apex-card p-5 space-y-5">
+      <form
+        onSubmit={formik.handleSubmit}
+        noValidate
+        className="apex-card p-5 space-y-5"
+      >
         <FormSection title="Dispatch Metadata">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <FormField label="Gate Pass No" required error={formik.touched.gatePassNo && formik.errors.gatePassNo}>
-              <FormInput name="gatePassNo" value={formik.values.gatePassNo} onChange={formik.handleChange} onBlur={formik.handleBlur} />
+            <FormField
+              label="Gate Pass No"
+              required
+              error={formik.touched.gatePassNo && formik.errors.gatePassNo}
+            >
+              <FormInput
+                name="gatePassNo"
+                value={formik.values.gatePassNo}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+              />
             </FormField>
-            <FormField label="Send To" required error={formik.touched.sendTo && formik.errors.sendTo}>
-              <FormInput name="sendTo" value={formik.values.sendTo} onChange={formik.handleChange} onBlur={formik.handleBlur} placeholder="Workshop / Branch" />
+            <FormField
+              label="Send To"
+              required
+              error={formik.touched.sendTo && formik.errors.sendTo}
+            >
+              <FormInput
+                name="sendTo"
+                value={formik.values.sendTo}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder="Workshop / Branch"
+              />
             </FormField>
-            <FormField label="Delivery Date" required error={formik.touched.deliveryDate && formik.errors.deliveryDate}>
-              <FormDatePicker name="deliveryDate" value={formik.values.deliveryDate} onChange={formik.handleChange} />
+            <FormField
+              label="Delivery Date"
+              required
+              error={formik.touched.deliveryDate && formik.errors.deliveryDate}
+            >
+              <FormDatePicker
+                name="deliveryDate"
+                value={formik.values.deliveryDate}
+                onChange={formik.handleChange}
+              />
             </FormField>
             <FormField label="Status" required>
               <FormSelect
@@ -114,29 +169,74 @@ export function GatePassPage() {
           >
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
               <FormField label="Barcode">
-                <FormInput value={draft.barcode} onChange={(e) => setDraft({ ...draft, barcode: e.target.value })} placeholder="Scan tag" />
+                <FormInput
+                  value={draft.barcode}
+                  onChange={(e) =>
+                    setDraft({ ...draft, barcode: e.target.value })
+                  }
+                  placeholder="Scan tag"
+                />
               </FormField>
               <FormField label="Item Name">
-                <FormInput value={draft.itemName} onChange={(e) => setDraft({ ...draft, itemName: e.target.value })} />
+                <FormInput
+                  value={draft.itemName}
+                  onChange={(e) =>
+                    setDraft({ ...draft, itemName: e.target.value })
+                  }
+                />
               </FormField>
               <FormField label="Item Desc">
-                <FormInput value={draft.itemDesc} onChange={(e) => setDraft({ ...draft, itemDesc: e.target.value })} placeholder="Color / Note" />
+                <FormInput
+                  value={draft.itemDesc}
+                  onChange={(e) =>
+                    setDraft({ ...draft, itemDesc: e.target.value })
+                  }
+                  placeholder="Color / Note"
+                />
               </FormField>
               <FormField label="Quantity">
-                <FormInput type="number" min={1} value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: e.target.value })} />
+                <FormInput
+                  type="number"
+                  min={1}
+                  value={draft.quantity}
+                  onChange={(e) =>
+                    setDraft({ ...draft, quantity: e.target.value })
+                  }
+                />
               </FormField>
-              <button type="button" onClick={addLine} className="btn-pine py-2.5 px-4 text-xs">
+              <button
+                type="button"
+                onClick={addLine}
+                className="btn-pine py-2.5 px-4 text-xs"
+              >
                 <Plus className="w-3.5 h-3.5" /> Add
               </button>
             </div>
           </FormLineBuilder>
         </FormSection>
 
-        <FormActionsBar left={<span>Articles staged: <strong>{items.length}</strong></span>}>
-          <button type="button" onClick={() => { formik.resetForm(); setItems([]); }} className="btn-ghost px-4 py-2.5 text-xs">
+        <FormActionsBar
+          left={
+            <span>
+              Articles staged: <strong>{items.length}</strong>
+            </span>
+          }
+        >
+          <button
+            type="button"
+            onClick={() => {
+              formik.resetForm();
+              setItems([]);
+            }}
+            className="btn-ghost px-4 py-2.5 text-xs"
+          >
             Reset Form
           </button>
-          <button type="submit" disabled={formik.isSubmitting} className="btn-pine px-6 py-2.5 text-xs">
+          <button
+            type="submit"
+            disabled={formik.isSubmitting}
+            className="btn-pine px-6 py-2.5 text-xs"
+          >
             {formik.isSubmitting ? "Issuing..." : "Authorize Gate Pass"}
           </button>
         </FormActionsBar>

@@ -4,7 +4,11 @@ import * as Yup from "yup";
 import { toast } from "sonner";
 import { Wallet, Plus, Pencil, Trash2 } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
-import { FormField, FormInput, FormSection } from "../../components/form/FormKit";
+import {
+  FormField,
+  FormInput,
+  FormSection,
+} from "../../components/form/FormKit";
 import { DataTable } from "../../components/table/DataTable";
 import { Drawer } from "../../components/ui/Drawer";
 
@@ -52,7 +56,8 @@ export function ExpenseHeadsPage() {
         setEditingRow(null);
         setDrawerOpen(false);
         load();
-      } catch {} finally {
+      } catch {
+      } finally {
         setSubmitting(false);
       }
     },
@@ -79,24 +84,49 @@ export function ExpenseHeadsPage() {
 
   const columns = useMemo(
     () => [
-      { accessorKey: "name", header: "Expense Head Name", cell: ({ getValue }) => <span className="font-semibold text-[#1b4332] dark:text-[#52b788]">{getValue()}</span> },
-      { accessorKey: "code", header: "Ledger Code", cell: ({ getValue }) => <span className="font-mono text-xs">{getValue() || "—"}</span> },
+      {
+        accessorKey: "name",
+        header: "Expense Head Name",
+        cell: ({ getValue }) => (
+          <span className="font-semibold text-[#1b4332] dark:text-[#52b788]">
+            {getValue()}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "code",
+        header: "Ledger Code",
+        cell: ({ getValue }) => (
+          <span className="font-mono text-xs">{getValue() || "—"}</span>
+        ),
+      },
       {
         id: "actions",
         header: "Actions",
         cell: ({ row }) => (
-          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-            <button type="button" onClick={() => openEdit(row.original)} className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[#1b4332] dark:text-[#52b788]">
+          <div
+            className="flex items-center gap-1.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => openEdit(row.original)}
+              className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[#1b4332] dark:text-[#52b788]"
+            >
               <Pencil className="w-3.5 h-3.5" />
             </button>
-            <button type="button" onClick={() => handleDelete(row.original)} className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500">
+            <button
+              type="button"
+              onClick={() => handleDelete(row.original)}
+              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"
+            >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
         ),
       },
     ],
-    []
+    [],
   );
 
   return (
@@ -107,18 +137,33 @@ export function ExpenseHeadsPage() {
             <Wallet className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-display font-semibold">Expense Head List</h1>
+            <h1 className="text-2xl font-display font-semibold">
+              Expense Head List
+            </h1>
             <p className="text-xs text-[var(--text-secondary)]">
               Accounting ledgers for store petty cash & workshop payouts
             </p>
           </div>
         </div>
-        <button type="button" onClick={openCreate} className="btn-pine px-4 py-2.5 text-xs">
+        <button
+          type="button"
+          onClick={openCreate}
+          className="btn-pine px-4 py-2.5 text-xs"
+        >
           <Plus className="w-3.5 h-3.5" /> Add Expense Head
         </button>
       </div>
 
-      <DataTable columns={columns} data={rows} loading={loading} onRefresh={load} onRowClick={openEdit} page={1} limit={10} total={rows.length} />
+      <DataTable
+        columns={columns}
+        data={rows}
+        loading={loading}
+        onRefresh={load}
+        onRowClick={openEdit}
+        page={1}
+        limit={10}
+        total={rows.length}
+      />
 
       <Drawer
         open={drawerOpen}
@@ -128,20 +173,55 @@ export function ExpenseHeadsPage() {
         icon={Wallet}
         footer={
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setDrawerOpen(false)} className="btn-ghost px-4 py-2 text-xs">Cancel</button>
-            <button type="submit" form="expense-form" disabled={formik.isSubmitting} className="btn-pine px-5 py-2 text-xs">
-              {formik.isSubmitting ? "Saving..." : editingRow ? "Update Head" : "Save Head"}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="btn-ghost px-4 py-2 text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="expense-form"
+              disabled={formik.isSubmitting}
+              className="btn-pine px-5 py-2 text-xs"
+            >
+              {formik.isSubmitting
+                ? "Saving..."
+                : editingRow
+                  ? "Update Head"
+                  : "Save Head"}
             </button>
           </div>
         }
       >
-        <form id="expense-form" onSubmit={formik.handleSubmit} noValidate className="space-y-5">
+        <form
+          id="expense-form"
+          onSubmit={formik.handleSubmit}
+          noValidate
+          className="space-y-5"
+        >
           <FormSection title="Ledger Details">
-            <FormField label="Expense Head Name" required error={formik.touched.name && formik.errors.name}>
-              <FormInput name="name" value={formik.values.name} onChange={formik.handleChange} onBlur={formik.handleBlur} placeholder="Workshop Thread & Trims" />
+            <FormField
+              label="Expense Head Name"
+              required
+              error={formik.touched.name && formik.errors.name}
+            >
+              <FormInput
+                name="name"
+                value={formik.values.name}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder="Workshop Thread & Trims"
+              />
             </FormField>
             <FormField label="Ledger Code">
-              <FormInput name="code" value={formik.values.code} onChange={formik.handleChange} placeholder="EXP-104" />
+              <FormInput
+                name="code"
+                value={formik.values.code}
+                onChange={formik.handleChange}
+                placeholder="EXP-104"
+              />
             </FormField>
           </FormSection>
         </form>

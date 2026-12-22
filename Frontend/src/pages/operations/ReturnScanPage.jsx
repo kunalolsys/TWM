@@ -4,13 +4,22 @@ import * as Yup from "yup";
 import { toast } from "sonner";
 import { QrCode, Trash2 } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
-import { FormActionsBar, FormDatePicker, FormField, FormInput, FormSection } from "../../components/form/FormKit";
+import {
+  FormActionsBar,
+  FormDatePicker,
+  FormField,
+  FormInput,
+  FormSection,
+} from "../../components/form/FormKit";
 import { DataTable } from "../../components/table/DataTable";
 import { shortDate } from "../../utils/formatters";
 
 const schema = Yup.object({
   barcode: Yup.string().trim().required("Article barcode is required"),
-  quantity: Yup.number().integer().min(1, "Quantity must be at least 1").required("Quantity is required"),
+  quantity: Yup.number()
+    .integer()
+    .min(1, "Quantity must be at least 1")
+    .required("Quantity is required"),
   returnDate: Yup.string().required("Return date is required"),
 });
 
@@ -48,7 +57,8 @@ export function ReturnScanPage() {
         toast.success(`Scanned ${values.barcode.trim()}`);
         resetForm({ values: { ...values, barcode: "", quantity: 1 } });
         load();
-      } catch {} finally {
+      } catch {
+      } finally {
         setSubmitting(false);
       }
     },
@@ -56,8 +66,21 @@ export function ReturnScanPage() {
 
   const columns = useMemo(
     () => [
-      { accessorKey: "returnDate", header: "Return Date", cell: ({ row, getValue }) => shortDate(getValue() || row.original?.createdAt) },
-      { accessorKey: "barcode", header: "Barcode", cell: ({ getValue }) => <span className="font-mono font-semibold text-[#1b4332] dark:text-[#52b788]">{getValue()}</span> },
+      {
+        accessorKey: "returnDate",
+        header: "Return Date",
+        cell: ({ row, getValue }) =>
+          shortDate(getValue() || row.original?.createdAt),
+      },
+      {
+        accessorKey: "barcode",
+        header: "Barcode",
+        cell: ({ getValue }) => (
+          <span className="font-mono font-semibold text-[#1b4332] dark:text-[#52b788]">
+            {getValue()}
+          </span>
+        ),
+      },
       { accessorKey: "quantity", header: "Quantity" },
       {
         id: "actions",
@@ -77,7 +100,7 @@ export function ReturnScanPage() {
         ),
       },
     ],
-    []
+    [],
   );
 
   return (
@@ -87,35 +110,90 @@ export function ReturnScanPage() {
           <QrCode className="w-5 h-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-display font-semibold">Scan Return Article Form</h1>
-          <p className="text-xs text-[var(--text-secondary)]">Complete ReturnArticle schema with Formik + Yup validation</p>
+          <h1 className="text-2xl font-display font-semibold">
+            Scan Return Article Form
+          </h1>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Complete ReturnArticle schema with Formik + Yup validation
+          </p>
         </div>
       </div>
 
-      <form onSubmit={formik.handleSubmit} noValidate className="apex-card p-6 space-y-5">
+      <form
+        onSubmit={formik.handleSubmit}
+        noValidate
+        className="apex-card p-6 space-y-5"
+      >
         <FormSection title="Return Intake">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <FormField label="Article Barcode" required error={formik.touched.barcode && formik.errors.barcode}>
-              <FormInput autoFocus name="barcode" value={formik.values.barcode} onChange={formik.handleChange} onBlur={formik.handleBlur} placeholder="Scan barcode..." />
+            <FormField
+              label="Article Barcode"
+              required
+              error={formik.touched.barcode && formik.errors.barcode}
+            >
+              <FormInput
+                autoFocus
+                name="barcode"
+                value={formik.values.barcode}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder="Scan barcode..."
+              />
             </FormField>
-            <FormField label="Quantity" required error={formik.touched.quantity && formik.errors.quantity}>
-              <FormInput type="number" min={1} name="quantity" value={formik.values.quantity} onChange={formik.handleChange} />
+            <FormField
+              label="Quantity"
+              required
+              error={formik.touched.quantity && formik.errors.quantity}
+            >
+              <FormInput
+                type="number"
+                min={1}
+                name="quantity"
+                value={formik.values.quantity}
+                onChange={formik.handleChange}
+              />
             </FormField>
-            <FormField label="Return Date" required error={formik.touched.returnDate && formik.errors.returnDate}>
-              <FormDatePicker name="returnDate" value={formik.values.returnDate} onChange={formik.handleChange} />
+            <FormField
+              label="Return Date"
+              required
+              error={formik.touched.returnDate && formik.errors.returnDate}
+            >
+              <FormDatePicker
+                name="returnDate"
+                value={formik.values.returnDate}
+                onChange={formik.handleChange}
+              />
             </FormField>
           </div>
         </FormSection>
 
         <FormActionsBar>
-          <button type="button" onClick={() => formik.resetForm()} className="btn-ghost px-4 py-2 text-xs">Reset</button>
-          <button type="submit" disabled={formik.isSubmitting} className="btn-pine px-6 py-2 text-xs">
+          <button
+            type="button"
+            onClick={() => formik.resetForm()}
+            className="btn-ghost px-4 py-2 text-xs"
+          >
+            Reset
+          </button>
+          <button
+            type="submit"
+            disabled={formik.isSubmitting}
+            className="btn-pine px-6 py-2 text-xs"
+          >
             {formik.isSubmitting ? "Saving..." : "Scan & Save Return"}
           </button>
         </FormActionsBar>
       </form>
 
-      <DataTable columns={columns} data={rows} loading={loading} onRefresh={load} page={1} limit={10} total={rows.length} />
+      <DataTable
+        columns={columns}
+        data={rows}
+        loading={loading}
+        onRefresh={load}
+        page={1}
+        limit={10}
+        total={rows.length}
+      />
     </div>
   );
 }

@@ -42,66 +42,145 @@ export default function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route element={<ProtectedRoute />}>
-                <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} />}>
+                <Route
+                  element={
+                    <AppShell theme={theme} onToggleTheme={toggleTheme} />
+                  }
+                >
                   <Route index element={<OverviewPage />} />
 
                   {/* Operations */}
                   <Route path="/billing/new" element={<ManualBillPage />} />
-                  <Route path="/tailoring/new" element={<TailoringBookingPage />} />
-                  <Route path="/alteration/new" element={<AlterationBookingPage />} />
+                  <Route
+                    path="/tailoring/new"
+                    element={<TailoringBookingPage />}
+                  />
+                  <Route
+                    path="/alteration/new"
+                    element={<AlterationBookingPage />}
+                  />
                   <Route path="/gate-passes/new" element={<GatePassPage />} />
                   <Route path="/returns/scan" element={<ReturnScanPage />} />
 
                   {/* Stage Queues */}
                   <Route
                     path="/tailoring/queues/:stage"
-                    element={<ReportPage type="tailoring" title="Tailoring Studio Queue" columns={TAILORING_COLS} />}
+                    element={
+                      <ReportPage
+                        type="tailoring"
+                        title="Tailoring Studio Queue"
+                        columns={TAILORING_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/alteration/queues/:stage"
-                    element={<ReportPage type="alterations" title="Alteration Hub Queue" columns={ALTERATION_COLS} />}
+                    element={
+                      <ReportPage
+                        type="alterations"
+                        title="Alteration Hub Queue"
+                        columns={ALTERATION_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/gate-passes/items"
-                    element={<ReportPage type="gate-passes" title="Gate Pass Items & Dispatch" columns={GATEPASS_COLS} />}
+                    element={
+                      <ReportPage
+                        type="gate-passes"
+                        title="Gate Pass Items & Dispatch"
+                        columns={GATEPASS_COLS}
+                      />
+                    }
                   />
 
                   {/* Analytics & Reports */}
                   <Route
                     path="/reports/manual-bills"
-                    element={<ReportPage type="manual-bills" title="Manual Bill Report" columns={BILL_COLS} />}
+                    element={
+                      <ReportPage
+                        type="manual-bills"
+                        title="Manual Bill Report"
+                        columns={BILL_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/reports/order-items"
-                    element={<ReportPage type="order-items" title="Order Items Report" columns={ORDER_ITEM_COLS} />}
+                    element={
+                      <ReportPage
+                        type="order-items"
+                        title="Order Items Report"
+                        columns={ORDER_ITEM_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/reports/tailoring"
-                    element={<ReportPage type="tailoring" title="Tailoring Studio Report" columns={TAILORING_COLS} />}
+                    element={
+                      <ReportPage
+                        type="tailoring"
+                        title="Tailoring Studio Report"
+                        columns={TAILORING_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/reports/alterations"
-                    element={<ReportPage type="alterations" title="Alteration Hub Report" columns={ALTERATION_COLS} />}
+                    element={
+                      <ReportPage
+                        type="alterations"
+                        title="Alteration Hub Report"
+                        columns={ALTERATION_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/reports/gate-passes"
-                    element={<ReportPage type="gate-passes" title="Gate Pass Report" columns={GATEPASS_COLS} />}
+                    element={
+                      <ReportPage
+                        type="gate-passes"
+                        title="Gate Pass Report"
+                        columns={GATEPASS_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/reports/returns"
-                    element={<ReportPage type="returns" title="Return Article Register" columns={RETURN_COLS} />}
+                    element={
+                      <ReportPage
+                        type="returns"
+                        title="Return Article Register"
+                        columns={RETURN_COLS}
+                      />
+                    }
                   />
                   <Route
                     path="/reports/compare-bills"
-                    element={<ReportPage type="compare-bills" title="Compare Bill Reconciliation" columns={COMPARE_COLS} />}
+                    element={
+                      <ReportPage
+                        type="compare-bills"
+                        title="Compare Bill Reconciliation"
+                        columns={COMPARE_COLS}
+                      />
+                    }
                   />
 
                   {/* Masters, Users & Mediator */}
-                  <Route path="/masters/addresses" element={<AddressesPage />} />
+                  <Route
+                    path="/masters/addresses"
+                    element={<AddressesPage />}
+                  />
                   <Route path="/masters/terms" element={<TermsPage />} />
-                  <Route path="/masters/expense-heads" element={<ExpenseHeadsPage />} />
+                  <Route
+                    path="/masters/expense-heads"
+                    element={<ExpenseHeadsPage />}
+                  />
                   <Route path="/users" element={<UsersPage />} />
-                  <Route path="/system/mediator" element={<MediatorConsolePage />} />
+                  <Route
+                    path="/system/mediator"
+                    element={<MediatorConsolePage />}
+                  />
 
                   <Route path="/unauthorized" element={<UnauthorizedPage />} />
                   <Route path="*" element={<NotFoundPage />} />

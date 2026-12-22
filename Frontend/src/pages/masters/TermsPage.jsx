@@ -4,7 +4,12 @@ import * as Yup from "yup";
 import { toast } from "sonner";
 import { Tags, Plus, Pencil, Trash2 } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
-import { FormField, FormInput, FormSelect, FormSection } from "../../components/form/FormKit";
+import {
+  FormField,
+  FormInput,
+  FormSelect,
+  FormSection,
+} from "../../components/form/FormKit";
 import { DataTable } from "../../components/table/DataTable";
 import { Drawer } from "../../components/ui/Drawer";
 
@@ -61,13 +66,15 @@ export function TermsPage() {
         setEditingRow(null);
         setDrawerOpen(false);
         load();
-      } catch {} finally {
+      } catch {
+      } finally {
         setSubmitting(false);
       }
     },
   });
 
-  const visible = filterKind === "all" ? rows : rows.filter((r) => r.kind === filterKind);
+  const visible =
+    filterKind === "all" ? rows : rows.filter((r) => r.kind === filterKind);
 
   const openCreate = () => {
     setEditingRow(null);
@@ -90,25 +97,56 @@ export function TermsPage() {
 
   const columns = useMemo(
     () => [
-      { accessorKey: "name", header: "Name", cell: ({ getValue }) => <span className="font-semibold text-[#1b4332] dark:text-[#52b788]">{getValue()}</span> },
-      { accessorKey: "kind", header: "Category Kind", cell: ({ getValue }) => <span className="apex-pill bg-[var(--bg-subtle)] text-[var(--text-secondary)]">{getValue()}</span> },
-      { accessorKey: "relations", header: "Relations / Notes", cell: ({ getValue }) => getValue() || "—" },
+      {
+        accessorKey: "name",
+        header: "Name",
+        cell: ({ getValue }) => (
+          <span className="font-semibold text-[#1b4332] dark:text-[#52b788]">
+            {getValue()}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "kind",
+        header: "Category Kind",
+        cell: ({ getValue }) => (
+          <span className="apex-pill bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+            {getValue()}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "relations",
+        header: "Relations / Notes",
+        cell: ({ getValue }) => getValue() || "—",
+      },
       {
         id: "actions",
         header: "Actions",
         cell: ({ row }) => (
-          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-            <button type="button" onClick={() => openEdit(row.original)} className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[#1b4332] dark:text-[#52b788]">
+          <div
+            className="flex items-center gap-1.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => openEdit(row.original)}
+              className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[#1b4332] dark:text-[#52b788]"
+            >
               <Pencil className="w-3.5 h-3.5" />
             </button>
-            <button type="button" onClick={() => handleDelete(row.original)} className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500">
+            <button
+              type="button"
+              onClick={() => handleDelete(row.original)}
+              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"
+            >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
         ),
       },
     ],
-    []
+    [],
   );
 
   return (
@@ -119,7 +157,9 @@ export function TermsPage() {
             <Tags className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-display font-semibold">Terms & Item Master</h1>
+            <h1 className="text-2xl font-display font-semibold">
+              Terms & Item Master
+            </h1>
             <p className="text-xs text-[var(--text-secondary)]">
               Garment types, send-to destinations & gate-pass items
             </p>
@@ -133,46 +173,110 @@ export function TermsPage() {
                 type="button"
                 onClick={() => setFilterKind(k)}
                 className={`px-3 py-1 rounded-lg font-semibold capitalize ${
-                  filterKind === k ? "bg-[var(--bg-surface)] text-[#1b4332] dark:text-[#52b788]" : "text-[var(--text-secondary)]"
+                  filterKind === k
+                    ? "bg-[var(--bg-surface)] text-[#1b4332] dark:text-[#52b788]"
+                    : "text-[var(--text-secondary)]"
                 }`}
               >
                 {k.replace(/_/g, " ")}
               </button>
             ))}
           </div>
-          <button type="button" onClick={openCreate} className="btn-pine px-4 py-2 text-xs">
+          <button
+            type="button"
+            onClick={openCreate}
+            className="btn-pine px-4 py-2 text-xs"
+          >
             <Plus className="w-3.5 h-3.5" /> Add Term
           </button>
         </div>
       </div>
 
-      <DataTable columns={columns} data={visible} loading={loading} onRefresh={load} onRowClick={openEdit} page={1} limit={10} total={visible.length} />
+      <DataTable
+        columns={columns}
+        data={visible}
+        loading={loading}
+        onRefresh={load}
+        onRowClick={openEdit}
+        page={1}
+        limit={10}
+        total={visible.length}
+      />
 
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title={editingRow ? "Edit Master Term" : "Create Master Term"}
-        subtitle={editingRow ? editingRow._id : "Add garment, destination, or gate-pass item"}
+        subtitle={
+          editingRow
+            ? editingRow._id
+            : "Add garment, destination, or gate-pass item"
+        }
         icon={Tags}
         footer={
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setDrawerOpen(false)} className="btn-ghost px-4 py-2 text-xs">Cancel</button>
-            <button type="submit" form="term-form" disabled={formik.isSubmitting} className="btn-pine px-5 py-2 text-xs">
-              {formik.isSubmitting ? "Saving..." : editingRow ? "Update Term" : "Save Term"}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="btn-ghost px-4 py-2 text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="term-form"
+              disabled={formik.isSubmitting}
+              className="btn-pine px-5 py-2 text-xs"
+            >
+              {formik.isSubmitting
+                ? "Saving..."
+                : editingRow
+                  ? "Update Term"
+                  : "Save Term"}
             </button>
           </div>
         }
       >
-        <form id="term-form" onSubmit={formik.handleSubmit} noValidate className="space-y-5">
+        <form
+          id="term-form"
+          onSubmit={formik.handleSubmit}
+          noValidate
+          className="space-y-5"
+        >
           <FormSection title="Term Details">
-            <FormField label="Category Kind" required error={formik.touched.kind && formik.errors.kind}>
-              <FormSelect name="kind" value={formik.values.kind} onChange={formik.handleChange} options={KIND_OPTIONS} searchable={false} />
+            <FormField
+              label="Category Kind"
+              required
+              error={formik.touched.kind && formik.errors.kind}
+            >
+              <FormSelect
+                name="kind"
+                value={formik.values.kind}
+                onChange={formik.handleChange}
+                options={KIND_OPTIONS}
+                searchable={false}
+              />
             </FormField>
-            <FormField label="Name" required error={formik.touched.name && formik.errors.name}>
-              <FormInput name="name" value={formik.values.name} onChange={formik.handleChange} onBlur={formik.handleBlur} placeholder="SHERWANI / WORKSHOP-A" />
+            <FormField
+              label="Name"
+              required
+              error={formik.touched.name && formik.errors.name}
+            >
+              <FormInput
+                name="name"
+                value={formik.values.name}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder="SHERWANI / WORKSHOP-A"
+              />
             </FormField>
             <FormField label="Relations / Notes">
-              <FormInput name="relations" value={formik.values.relations} onChange={formik.handleChange} placeholder="Optional tag or link" />
+              <FormInput
+                name="relations"
+                value={formik.values.relations}
+                onChange={formik.handleChange}
+                placeholder="Optional tag or link"
+              />
             </FormField>
           </FormSection>
         </form>

@@ -15,17 +15,29 @@ export function NotFoundPage() {
           <Compass className="w-8 h-8" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#b45309]">Error 404</p>
-          <h1 className="text-3xl font-display font-semibold">Page not found</h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#b45309]">
+            Error 404
+          </p>
+          <h1 className="text-3xl font-display font-semibold">
+            Page not found
+          </h1>
           <p className="text-xs text-[var(--text-secondary)]">
             Ye route ya module abhi exist nahi karta ya move ho gaya hai.
           </p>
         </div>
         <div className="flex items-center justify-center gap-2.5 pt-2">
-          <button type="button" onClick={() => navigate(-1)} className="btn-ghost px-4 py-2 text-xs">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="btn-ghost px-4 py-2 text-xs"
+          >
             <ArrowLeft className="w-3.5 h-3.5" /> Go Back
           </button>
-          <button type="button" onClick={() => navigate("/")} className="btn-pine px-4 py-2 text-xs">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="btn-pine px-4 py-2 text-xs"
+          >
             <Home className="w-3.5 h-3.5" /> Dashboard
           </button>
         </div>

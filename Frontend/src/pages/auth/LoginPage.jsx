@@ -3,13 +3,27 @@ import { motion } from "framer-motion";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { toast } from "sonner";
-import { Leaf, ArrowRight, User, Lock, ShieldCheck, CheckCircle2, Sparkles } from "lucide-react";
+import {
+  Leaf,
+  ArrowRight,
+  User,
+  Lock,
+  ShieldCheck,
+  CheckCircle2,
+  Sparkles,
+} from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
-import { FormField, FormInput, FormToggle } from "../../components/form/FormKit";
+import {
+  FormField,
+  FormInput,
+  FormToggle,
+} from "../../components/form/FormKit";
 
 const loginSchema = Yup.object({
   username: Yup.string().trim().required("Username or email is required"),
-  password: Yup.string().min(4, "Password must be at least 4 characters").required("Password is required"),
+  password: Yup.string()
+    .min(4, "Password must be at least 4 characters")
+    .required("Password is required"),
 });
 
 export function LoginPage() {
@@ -21,7 +35,10 @@ export function LoginPage() {
     validationSchema: loginSchema,
     onSubmit: async (values, { setSubmitting }) => {
       try {
-        await login({ username: values.username.trim(), password: values.password });
+        await login({
+          username: values.username.trim(),
+          password: values.password,
+        });
         toast.success("Welcome back to HIMAIRA Atelier");
         navigate("/", { replace: true });
       } catch {
@@ -44,7 +61,9 @@ export function LoginPage() {
             <Leaf className="w-5 h-5" />
           </div>
           <div>
-            <div className="font-display font-bold text-lg leading-none">HIMAIRA</div>
+            <div className="font-display font-bold text-lg leading-none">
+              HIMAIRA
+            </div>
             <div className="text-[11px] uppercase tracking-[0.2em] text-emerald-100/80 mt-1">
               Atelier ERP v11
             </div>
@@ -58,7 +77,8 @@ export function LoginPage() {
           className="space-y-6 max-w-lg relative z-10"
         >
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-emerald-50">
-            <ShieldCheck className="w-3.5 h-3.5 text-amber-300" /> Enterprise Security & RBAC Active
+            <ShieldCheck className="w-3.5 h-3.5 text-amber-300" /> Enterprise
+            Security & RBAC Active
           </span>
           <h1 className="text-4xl xl:text-5xl font-display font-semibold leading-tight">
             Crafted control for retail billing & tailoring studios.
@@ -95,7 +115,9 @@ export function LoginPage() {
           className="apex-card w-full max-w-md p-8 sm:p-10 space-y-6"
         >
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-display font-semibold">Sign in to workspace</h2>
+            <h2 className="text-2xl font-display font-semibold">
+              Sign in to workspace
+            </h2>
             <p className="text-xs text-[var(--text-secondary)]">
               Enter your registered credentials to access the ERP dashboard.
             </p>
@@ -142,7 +164,9 @@ export function LoginPage() {
               onChange={(val) => formik.setFieldValue("remember", val)}
               label="Keep me signed in"
             />
-            <span className="text-[11px] font-medium text-[#b45309]">Protected by JWT</span>
+            <span className="text-[11px] font-medium text-[#b45309]">
+              Protected by JWT
+            </span>
           </div>
 
           <button
@@ -150,7 +174,9 @@ export function LoginPage() {
             disabled={formik.isSubmitting}
             className="btn-pine w-full py-3 rounded-xl text-sm shadow-sm"
           >
-            <span>{formik.isSubmitting ? "Authenticating..." : "Sign in to HIMAIRA"}</span>
+            <span>
+              {formik.isSubmitting ? "Authenticating..." : "Sign in to HIMAIRA"}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
 

@@ -40,7 +40,8 @@ const emitLoading = () => {
   loadingListeners.forEach((fn) => fn(busy));
 };
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -57,7 +58,11 @@ apiClient.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
-  if (activeBranchId && activeBranchId !== "all" && !config.disableBranchScope) {
+  if (
+    activeBranchId &&
+    activeBranchId !== "all" &&
+    !config.disableBranchScope
+  ) {
     config.params = { ...(config.params || {}), locationId: activeBranchId };
   }
   return config;
@@ -86,12 +91,21 @@ apiClient.interceptors.response.use(
     }
 
     const status = error.response?.status;
-    if (status === 401 && !cfg._retry && !String(cfg.url || "").includes("/auth/refresh") && !String(cfg.url || "").includes("/auth/login")) {
+    if (
+      status === 401 &&
+      !cfg._retry &&
+      !String(cfg.url || "").includes("/auth/refresh") &&
+      !String(cfg.url || "").includes("/auth/login")
+    ) {
       cfg._retry = true;
       refreshPromise =
         refreshPromise ||
         apiClient
-          .post("/auth/refresh", {}, { skipGlobalLoader: true, silentError: true })
+          .post(
+            "/auth/refresh",
+            {},
+            { skipGlobalLoader: true, silentError: true },
+          )
           .then((r) => {
             const next = r?.data?.accessToken || r?.accessToken || null;
             setAccessToken(next);
@@ -104,7 +118,10 @@ apiClient.interceptors.response.use(
       try {
         const nextToken = await refreshPromise;
         if (nextToken) {
-          cfg.headers = { ...(cfg.headers || {}), Authorization: `Bearer ${nextToken}` };
+          cfg.headers = {
+            ...(cfg.headers || {}),
+            Authorization: `Bearer ${nextToken}`,
+          };
           return apiClient(cfg);
         }
       } catch {
@@ -128,5 +145,5 @@ apiClient.interceptors.response.use(
       name: error.name,
       code: error.response?.data?.code || "API_ERROR",
     });
-  }
+  },
 );

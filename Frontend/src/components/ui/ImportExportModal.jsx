@@ -15,9 +15,14 @@ import { toast } from "sonner";
 import { downloadRowsAsCsv } from "../../utils/formatters";
 
 function parseCsvText(text = "") {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.length < 2) return [];
-  const headers = lines[0].split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
+  const headers = lines[0]
+    .split(",")
+    .map((h) => h.trim().replace(/^"|"$/g, ""));
   return lines.slice(1).map((line, idx) => {
     const vals = line.split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
     const obj = { __rowNo: idx + 2 };
@@ -36,18 +41,40 @@ function validateRows(rows = []) {
     const clean = { ...r };
     delete clean.__rowNo;
 
-    const nonEmptyKeys = Object.keys(clean).filter((k) => String(clean[k] ?? "").trim() !== "");
+    const nonEmptyKeys = Object.keys(clean).filter(
+      (k) => String(clean[k] ?? "").trim() !== "",
+    );
     if (nonEmptyKeys.length === 0) {
-      failed.push({ row: rowNo, reason: "Empty row", data: JSON.stringify(clean) });
+      failed.push({
+        row: rowNo,
+        reason: "Empty row",
+        data: JSON.stringify(clean),
+      });
       return;
     }
     // Basic sanity checks for common numeric fields if present
-    if (clean.price !== undefined && clean.price !== "" && Number.isNaN(Number(clean.price))) {
-      failed.push({ row: rowNo, reason: "Invalid numeric value in 'price'", data: JSON.stringify(clean) });
+    if (
+      clean.price !== undefined &&
+      clean.price !== "" &&
+      Number.isNaN(Number(clean.price))
+    ) {
+      failed.push({
+        row: rowNo,
+        reason: "Invalid numeric value in 'price'",
+        data: JSON.stringify(clean),
+      });
       return;
     }
-    if (clean.qty !== undefined && clean.qty !== "" && Number.isNaN(Number(clean.qty))) {
-      failed.push({ row: rowNo, reason: "Invalid numeric value in 'qty'", data: JSON.stringify(clean) });
+    if (
+      clean.qty !== undefined &&
+      clean.qty !== "" &&
+      Number.isNaN(Number(clean.qty))
+    ) {
+      failed.push({
+        row: rowNo,
+        reason: "Invalid numeric value in 'qty'",
+        data: JSON.stringify(clean),
+      });
       return;
     }
     valid.push(clean);
@@ -114,8 +141,10 @@ export function ImportExportModal({
   };
 
   const handleImport = async () => {
-    if (!validRows.length) return toast.error("No valid rows available to import");
-    if (!onImportRows) return toast.info("Import handler is not connected for this view");
+    if (!validRows.length)
+      return toast.error("No valid rows available to import");
+    if (!onImportRows)
+      return toast.info("Import handler is not connected for this view");
 
     setBusy(true);
     try {
@@ -125,7 +154,11 @@ export function ImportExportModal({
     } catch (err) {
       setErrorRows((prev) => [
         ...prev,
-        { row: "API", reason: err?.message || "Server rejected import", data: "" },
+        {
+          row: "API",
+          reason: err?.message || "Server rejected import",
+          data: "",
+        },
       ]);
     } finally {
       setBusy(false);
@@ -159,7 +192,11 @@ export function ImportExportModal({
             {/* Header */}
             <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--bg-sidebar)] flex items-center justify-between">
               <h2 className="text-base font-display font-semibold">{title}</h2>
-              <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition">
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -179,11 +216,17 @@ export function ImportExportModal({
                   {tab === t.key && (
                     <motion.span
                       layoutId="ioTabPill"
-                      transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 420,
+                        damping: 30,
+                      }}
                       className="absolute inset-0 rounded-full bg-[#1b4332]"
                     />
                   )}
-                  <span className={`relative z-10 ${tab === t.key ? "text-white" : "text-[var(--text-secondary)]"}`}>
+                  <span
+                    className={`relative z-10 ${tab === t.key ? "text-white" : "text-[var(--text-secondary)]"}`}
+                  >
                     {t.label}
                   </span>
                 </button>
@@ -195,21 +238,31 @@ export function ImportExportModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => { onExportCsv?.(); onClose?.(); }}
+                    onClick={() => {
+                      onExportCsv?.();
+                      onClose?.();
+                    }}
                     className="apex-card p-5 text-left hover:border-[#1b4332] hover:-translate-y-0.5 transition-all space-y-2"
                   >
                     <FileSpreadsheet className="w-6 h-6 text-[#1b4332] dark:text-[#52b788]" />
                     <div className="text-sm font-semibold">Export CSV</div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">Excel & spreadsheet compatible</div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">
+                      Excel & spreadsheet compatible
+                    </div>
                   </button>
                   <button
                     type="button"
-                    onClick={() => { onExportJson?.(); onClose?.(); }}
+                    onClick={() => {
+                      onExportJson?.();
+                      onClose?.();
+                    }}
                     className="apex-card p-5 text-left hover:border-[#b45309] hover:-translate-y-0.5 transition-all space-y-2"
                   >
                     <FileJson className="w-6 h-6 text-[#b45309]" />
                     <div className="text-sm font-semibold">Export JSON</div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">Structured API backup format</div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">
+                      Structured API backup format
+                    </div>
                   </button>
                 </div>
               ) : (
@@ -225,7 +278,10 @@ export function ImportExportModal({
                   {/* Clean Drag & Drop File Zone */}
                   <div
                     onClick={() => fileRef.current?.click()}
-                    onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragging(true);
+                    }}
                     onDragLeave={() => setDragging(false)}
                     onDrop={(e) => {
                       e.preventDefault();
@@ -242,7 +298,9 @@ export function ImportExportModal({
                       <FileUp className="w-5 h-5" />
                     </div>
                     <div className="text-xs font-semibold">
-                      {fileName ? fileName : "Click or drag & drop a .CSV / .JSON file"}
+                      {fileName
+                        ? fileName
+                        : "Click or drag & drop a .CSV / .JSON file"}
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)]">
                       File is validated automatically before importing
@@ -258,19 +316,33 @@ export function ImportExportModal({
                     >
                       <div className="p-2.5 rounded-xl bg-[var(--bg-subtle)]">
                         <div className="text-base font-bold">{totalRows}</div>
-                        <div className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold">Total</div>
+                        <div className="text-[10px] text-[var(--text-secondary)] uppercase font-semibold">
+                          Total
+                        </div>
                       </div>
                       <div className="p-2.5 rounded-xl bg-[#eef6f2] dark:bg-[#1b4332]/25 text-[#1b4332] dark:text-[#74c69d]">
-                        <div className="text-base font-bold">{validRows.length}</div>
-                        <div className="text-[10px] uppercase font-semibold">Valid</div>
+                        <div className="text-base font-bold">
+                          {validRows.length}
+                        </div>
+                        <div className="text-[10px] uppercase font-semibold">
+                          Valid
+                        </div>
                       </div>
                       <div className="p-2.5 rounded-xl bg-[#fdf4ed] dark:bg-[#b45309]/20 text-[#b45309]">
-                        <div className="text-base font-bold">{errorRows.length}</div>
-                        <div className="text-[10px] uppercase font-semibold">Errors</div>
+                        <div className="text-base font-bold">
+                          {errorRows.length}
+                        </div>
+                        <div className="text-[10px] uppercase font-semibold">
+                          Errors
+                        </div>
                       </div>
                       <div className="p-2.5 rounded-xl bg-[#eef6f2] dark:bg-[#1b4332]/35 text-[#1b4332] dark:text-[#52b788]">
-                        <div className="text-base font-bold">{importedCount ?? 0}</div>
-                        <div className="text-[10px] uppercase font-semibold">Imported</div>
+                        <div className="text-base font-bold">
+                          {importedCount ?? 0}
+                        </div>
+                        <div className="text-[10px] uppercase font-semibold">
+                          Imported
+                        </div>
                       </div>
                     </motion.div>
                   )}
@@ -279,7 +351,10 @@ export function ImportExportModal({
                   {importedCount !== null && (
                     <div className="flex items-center gap-2 p-3 rounded-xl bg-[#eef6f2] text-[#1b4332] border border-[#b0d4c2] text-xs font-medium">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Successfully imported <strong>{importedCount}</strong> of {totalRows} rows.</span>
+                      <span>
+                        Successfully imported <strong>{importedCount}</strong>{" "}
+                        of {totalRows} rows.
+                      </span>
                     </div>
                   )}
 
@@ -288,7 +363,8 @@ export function ImportExportModal({
                     <div className="rounded-xl border border-[#fae5d3] bg-[#fdf4ed] dark:bg-[#b45309]/15 p-3 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#92400e] dark:text-amber-300">
-                          <AlertTriangle className="w-3.5 h-3.5" /> {errorRows.length} row(s) have errors
+                          <AlertTriangle className="w-3.5 h-3.5" />{" "}
+                          {errorRows.length} row(s) have errors
                         </span>
                         <button
                           type="button"
@@ -300,7 +376,9 @@ export function ImportExportModal({
                       </div>
                       <div className="max-h-24 overflow-y-auto text-[11px] text-[#92400e] dark:text-amber-200 space-y-1">
                         {errorRows.slice(0, 5).map((e, i) => (
-                          <div key={i}>• Row {e.row}: {e.reason}</div>
+                          <div key={i}>
+                            • Row {e.row}: {e.reason}
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -316,7 +394,11 @@ export function ImportExportModal({
                       <RotateCcw className="w-3.5 h-3.5" /> Clear file
                     </button>
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={onClose} className="btn-ghost px-4 py-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="btn-ghost px-4 py-2 text-xs"
+                      >
                         Close
                       </button>
                       <button
@@ -325,7 +407,10 @@ export function ImportExportModal({
                         onClick={handleImport}
                         className="btn-pine px-4 py-2 text-xs"
                       >
-                        <Upload className="w-3.5 h-3.5" /> {busy ? "Importing..." : `Import ${validRows.length || ""} Rows`}
+                        <Upload className="w-3.5 h-3.5" />{" "}
+                        {busy
+                          ? "Importing..."
+                          : `Import ${validRows.length || ""} Rows`}
                       </button>
                     </div>
                   </div>
