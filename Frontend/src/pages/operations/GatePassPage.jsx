@@ -89,7 +89,7 @@ export function GatePassPage() {
         </div>
         <button
           type="button"
-          onClick={() => navigate("/reports/gate-passes")}
+          onClick={() => navigate("/gate-passes/items")}
           className="btn-ghost px-3.5 py-2 text-xs"
         >
           Gate Pass Details →

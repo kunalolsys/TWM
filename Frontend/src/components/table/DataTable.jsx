@@ -214,6 +214,7 @@ export function DataTable({
   const [debouncedLocalSearch, setDebouncedLocalSearch] = useState(search);
   const [localPins, setLocalPins] = useState({});
   const [colWidths, setColWidths] = useState({});
+  const [jumpPage, setJumpPage] = useState("");
   const headerRefs = useRef({});
   const pickerRef = useRef(null);
 
@@ -435,13 +436,31 @@ export function DataTable({
     1,
     Math.ceil((total || safeData.length) / (limit || 10)),
   );
-  const pageNumbers = useMemo(() => {
-    const start = Math.max(1, page - 2);
-    const end = Math.min(totalPages, start + 4);
-    const arr = [];
-    for (let i = start; i <= end; i += 1) arr.push(i);
-    return arr;
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const items = [1];
+    const left = Math.max(2, page - 1);
+    const right = Math.min(totalPages - 1, page + 1);
+
+    if (left > 2) items.push("dots-left");
+    for (let i = left; i <= right; i += 1) items.push(i);
+    if (right < totalPages - 1) items.push("dots-right");
+
+    items.push(totalPages);
+    return items;
   }, [page, totalPages]);
+
+  const handleJumpSubmit = (e) => {
+    e.preventDefault();
+    const num = Number(jumpPage);
+    if (!Number.isNaN(num) && num >= 1 && num <= totalPages) {
+      onPageChange?.(Math.floor(num));
+      setJumpPage("");
+    }
+  };
 
   return (
     <div className="apex-card overflow-hidden flex flex-col">
@@ -702,109 +721,165 @@ export function DataTable({
         </DndContext>
       </div>
 
-      {/* Animated Pagination Footer */}
+      {/* Enhanced Pagination Footer */}
       {onPageChange && (
-        <div className="px-4 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-sidebar)] flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums shrink-0">
+        <div className="px-4 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-sidebar)]/90 backdrop-blur-sm flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums shrink-0">
+          {/* Left: Record range + Rows per page segmented control */}
           <div className="flex flex-wrap items-center gap-3 text-[var(--text-secondary)]">
-            <span>
-              Showing{" "}
-              <strong className="text-[var(--text-primary)]">
-                {total === 0 ? 0 : (page - 1) * limit + 1}–
-                {Math.min(page * limit, total)}
-              </strong>{" "}
-              of <strong className="text-[var(--text-primary)]">{total}</strong>
-            </span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1b4332] dark:bg-[#52b788]" />
+              <span>
+                Showing{" "}
+                <strong className="text-[var(--text-primary)]">
+                  {total === 0 ? 0 : (page - 1) * limit + 1}–
+                  {Math.min(page * limit, total)}
+                </strong>{" "}
+                of{" "}
+                <strong className="text-[var(--text-primary)]">{total}</strong>
+              </span>
+            </div>
+
             {onLimitChange && (
-              <div className="flex items-center gap-1 bg-[var(--bg-subtle)] p-0.5 rounded-lg">
-                {[10, 25, 50].map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => onLimitChange(sz)}
-                    className={`px-2 py-0.5 rounded-md font-semibold transition-all ${
-                      limit === sz
-                        ? "bg-[#1b4332] text-white shadow-sm"
-                        : "hover:text-[var(--text-primary)] text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                ))}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-medium opacity-75">Rows</span>
+                <div className="inline-flex items-center gap-0.5 bg-[var(--bg-subtle)] p-0.5 rounded-xl border border-[var(--border-hairline)]">
+                  {[10, 25, 50].map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => onLimitChange(sz)}
+                      className="relative px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors"
+                    >
+                      {limit === sz && (
+                        <motion.span
+                          layoutId="activeLimitPill"
+                          transition={{
+                            type: "spring",
+                            stiffness: 500,
+                            damping: 32,
+                          }}
+                          className="absolute inset-0 rounded-lg bg-[#1b4332] shadow-sm"
+                        />
+                      )}
+                      <span
+                        className={`relative z-10 ${
+                          limit === sz
+                            ? "text-white"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {sz}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => onPageChange(1)}
-              className="p-1.5 rounded-lg border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] disabled:opacity-30 transition"
-              title="First page"
-            >
-              <ChevronsLeft className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => onPageChange(Math.max(1, page - 1))}
-              className="p-1.5 rounded-lg border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] disabled:opacity-30 transition"
-              title="Previous page"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
+          {/* Right: Page numbers with ellipsis + Jump to page */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-xs">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => onPageChange(1)}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none transition"
+                title="First page"
+              >
+                <ChevronsLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => onPageChange(Math.max(1, page - 1))}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none transition"
+                title="Previous page"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
 
-            <div className="flex items-center gap-0.5 px-1">
-              {pageNumbers.map((num) => (
-                <motion.button
-                  key={num}
-                  type="button"
-                  whileTap={{ scale: 0.92 }}
-                  onClick={() => onPageChange(num)}
-                  className="relative w-8 h-8 rounded-lg text-xs font-semibold transition flex items-center justify-center"
-                >
-                  {page === num && (
-                    <motion.span
-                      layoutId="activePagePill"
-                      transition={{
-                        type: "spring",
-                        stiffness: 460,
-                        damping: 30,
-                      }}
-                      className="absolute inset-0 rounded-lg bg-[#1b4332] shadow-sm"
-                    />
-                  )}
-                  <span
-                    className={`relative z-10 ${
-                      page === num
-                        ? "text-white"
-                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {num}
-                  </span>
-                </motion.button>
-              ))}
+              <div className="flex items-center gap-0.5 px-1">
+                {paginationItems.map((item) =>
+                  typeof item === "string" ? (
+                    <span
+                      key={item}
+                      className="w-7 text-center text-[var(--text-secondary)]/60 select-none font-bold"
+                    >
+                      ···
+                    </span>
+                  ) : (
+                    <motion.button
+                      key={item}
+                      type="button"
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => onPageChange(item)}
+                      className="relative min-w-7 h-7 px-1.5 rounded-lg text-[11.5px] font-semibold transition flex items-center justify-center"
+                    >
+                      {page === item && (
+                        <motion.span
+                          layoutId="activePagePill"
+                          transition={{
+                            type: "spring",
+                            stiffness: 460,
+                            damping: 30,
+                          }}
+                          className="absolute inset-0 rounded-lg bg-[#1b4332] shadow-sm"
+                        />
+                      )}
+                      <span
+                        className={`relative z-10 ${
+                          page === item
+                            ? "text-white"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {item}
+                      </span>
+                    </motion.button>
+                  ),
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none transition"
+                title="Next page"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => onPageChange(totalPages)}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none transition"
+                title="Last page"
+              >
+                <ChevronsRight className="w-3.5 h-3.5" />
+              </button>
             </div>
 
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-              className="p-1.5 rounded-lg border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] disabled:opacity-30 transition"
-              title="Next page"
+            {/* Go to page input */}
+            <form
+              onSubmit={handleJumpSubmit}
+              className="hidden sm:flex items-center gap-1.5"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(totalPages)}
-              className="p-1.5 rounded-lg border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] disabled:opacity-30 transition"
-              title="Last page"
-            >
-              <ChevronsRight className="w-3.5 h-3.5" />
-            </button>
+              <span className="text-[11px] text-[var(--text-secondary)]">
+                Go
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={totalPages}
+                value={jumpPage}
+                onChange={(e) => setJumpPage(e.target.value)}
+                placeholder={`${page}/${totalPages}`}
+                className="w-14 px-2 py-1 rounded-lg text-[11px] text-center font-semibold bg-[var(--bg-surface)] border border-[var(--border-hairline)] focus:outline-none focus:border-[#1b4332] dark:focus:border-[#52b788] transition [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                title="Type page number and press Enter"
+              />
+            </form>
           </div>
         </div>
       )}

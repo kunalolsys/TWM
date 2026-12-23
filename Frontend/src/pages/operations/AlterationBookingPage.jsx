@@ -5,6 +5,7 @@ import * as Yup from "yup";
 import { toast } from "sonner";
 import { Wand2, Plus } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
+import { BarcodeLookupInput } from "../../components/form/BarcodeLookupInput";
 import {
   FormActionsBar,
   FormField,
@@ -38,6 +39,7 @@ export function AlterationBookingPage() {
     qty: 1,
     tailorName: "",
   });
+  const [barcodeMeta, setBarcodeMeta] = useState(null);
   const [items, setItems] = useState([]);
 
   const formik = useFormik({
@@ -75,6 +77,7 @@ export function AlterationBookingPage() {
         });
         toast.success(`Alteration ${values.alteringNo} saved`);
         setItems([]);
+        setBarcodeMeta(null);
         resetForm({
           values: {
             ...formik.initialValues,
@@ -88,6 +91,49 @@ export function AlterationBookingPage() {
     },
   });
 
+  // Barcode API response ko draft & formik state mein save/autofill karein
+  const handleBarcodeFound = (raw, code) => {
+    const d = raw?.data || raw || {};
+    setBarcodeMeta(d);
+
+    setDraft((prev) => ({
+      ...prev,
+      barcode: code,
+      itemName: d.itemName || d.item_name || d.product_name || prev.itemName,
+      itemDesc:
+        d.itemDesc ||
+        d.description ||
+        d.design_name ||
+        d.color ||
+        prev.itemDesc,
+      qty: Number(d.qty || prev.qty || 1),
+    }));
+
+    if (d.invoiceNo || d.invoice_no) {
+      formik.setFieldValue("invoiceNo", d.invoiceNo || d.invoice_no);
+    }
+    if (d.receiptNo || d.receipt_no) {
+      formik.setFieldValue("receiptNo", d.receiptNo || d.receipt_no);
+    }
+    if (d.customerName || d.customer_name) {
+      formik.setFieldValue("customerName", d.customerName || d.customer_name);
+    }
+    if (d.customerPhone || d.mobile || d.phone) {
+      formik.setFieldValue(
+        "customerPhone",
+        String(d.customerPhone || d.mobile || d.phone)
+          .replace(/\D/g, "")
+          .slice(-10),
+      );
+    }
+    if (d.customerEmail || d.email) {
+      formik.setFieldValue("customerEmail", d.customerEmail || d.email);
+    }
+    if (d.customerAddress || d.address) {
+      formik.setFieldValue("customerAddress", d.customerAddress || d.address);
+    }
+  };
+
   const addLine = () => {
     if (!draft.barcode.trim()) return toast.error("Barcode is required");
     setItems((p) => [
@@ -96,6 +142,7 @@ export function AlterationBookingPage() {
         ...draft,
         barcode: draft.barcode.trim(),
         qty: Math.max(1, Number(draft.qty || 1)),
+        ...(barcodeMeta ? { meta: barcodeMeta } : {}),
       },
     ]);
     setDraft({
@@ -105,6 +152,7 @@ export function AlterationBookingPage() {
       qty: 1,
       tailorName: "",
     });
+    setBarcodeMeta(null);
   };
 
   return (
@@ -125,7 +173,7 @@ export function AlterationBookingPage() {
         </div>
         <button
           type="button"
-          onClick={() => navigate("/alteration/queues/booked")}
+          onClick={() => navigate("/alteration/queues")}
           className="btn-ghost px-3.5 py-2 text-xs"
         >
           Booking List →
@@ -267,11 +315,10 @@ export function AlterationBookingPage() {
           >
             <div className="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
               <FormField label="Barcode">
-                <FormInput
+                <BarcodeLookupInput
                   value={draft.barcode}
-                  onChange={(e) =>
-                    setDraft({ ...draft, barcode: e.target.value })
-                  }
+                  onChange={(val) => setDraft({ ...draft, barcode: val })}
+                  onFound={handleBarcodeFound}
                   placeholder="Scan tag"
                 />
               </FormField>
@@ -341,6 +388,7 @@ export function AlterationBookingPage() {
             onClick={() => {
               formik.resetForm();
               setItems([]);
+              setBarcodeMeta(null);
             }}
             className="btn-ghost px-4 py-2.5 text-xs"
           >

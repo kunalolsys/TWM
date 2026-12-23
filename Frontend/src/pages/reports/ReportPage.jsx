@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useOutletContext, useParams, useNavigate } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Search } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
@@ -22,10 +22,11 @@ const ALTERATION_STAGES = ["booked", "altered", "delivery", "delivered"];
 
 export function ReportPage({ type, title, columns, defaultStage }) {
   const paramsRoute = useParams();
-  const navigate = useNavigate();
   const ctx = useOutletContext() || {};
-  const stage = paramsRoute.stage || defaultStage || "";
 
+  const [activeStage, setActiveStage] = useState(
+    paramsRoute.stage || defaultStage || "",
+  );
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -43,8 +44,9 @@ export function ReportPage({ type, title, columns, defaultStage }) {
   const storageKey = `himaira_table_pref_${type}`;
 
   useEffect(() => {
+    setActiveStage(paramsRoute.stage || defaultStage || "");
     setPage(1);
-  }, [type, stage]);
+  }, [type, paramsRoute.stage, defaultStage]);
 
   const queryParams = useMemo(
     () => ({
@@ -53,17 +55,17 @@ export function ReportPage({ type, title, columns, defaultStage }) {
       limit,
       sortField,
       sortDir,
-      ...(stage ? { stage } : {}),
+      ...(activeStage ? { stage: activeStage } : {}),
       ...(fromDate ? { fromDate } : {}),
       ...(toDate ? { toDate } : {}),
     }),
-    [search, page, limit, sortField, sortDir, stage, fromDate, toDate],
+    [search, page, limit, sortField, sortDir, activeStage, fromDate, toDate],
   );
 
   const { data, meta, loading, refresh } = useQueryResource(
     `/reports/${type}`,
     queryParams,
-    [type, stage, ctx.branchTick],
+    [type, activeStage, ctx.branchTick],
   );
 
   const loadPrefs = useCallback(async () => {
@@ -283,15 +285,12 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() =>
-              navigate(
-                type === "tailoring"
-                  ? "/reports/tailoring"
-                  : "/reports/alterations",
-              )
-            }
+            onClick={() => {
+              setActiveStage("");
+              setPage(1);
+            }}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-              !stage
+              !activeStage
                 ? "bg-[#1b4332] text-white border-[#1b4332]"
                 : "bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
             }`}
@@ -302,15 +301,12 @@ export function ReportPage({ type, title, columns, defaultStage }) {
             <button
               key={st}
               type="button"
-              onClick={() =>
-                navigate(
-                  type === "tailoring"
-                    ? `/tailoring/queues/${st}`
-                    : `/alteration/queues/${st}`,
-                )
-              }
+              onClick={() => {
+                setActiveStage(st);
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-                stage === st
+                activeStage === st
                   ? "bg-[#1b4332] text-white border-[#1b4332]"
                   : "bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[#2d6a4f]"
               }`}

@@ -3,6 +3,7 @@ import path from "path";
 import { runQueryWithEnvMediator } from "../services/mediatorQueryService.js";
 import { sendFileResponse, deleteFileIfExists } from "../utils/fileDownload.js";
 import { invalidatePermissionCache } from "../utils/permissionResolver.js";
+import { Role } from "../models/Role.js";
 
 const AVATAR_DIR = path.resolve("uploads/avatars");
 
@@ -28,7 +29,8 @@ function normalizeUserPayload(body = {}) {
     data.headUserId = null;
   }
 
-  if (typeof data.email === "string") data.email = data.email.trim().toLowerCase();
+  if (typeof data.email === "string")
+    data.email = data.email.trim().toLowerCase();
   if (typeof data.username === "string") data.username = data.username.trim();
 
   delete data.passwordHash;
@@ -47,10 +49,21 @@ export const getUserAvatar = (req, res) => {
 };
 
 export const listUsers = async (_req, res) => {
+  const superAdminRole = await Role.findOne({
+    name: /^superadmin$/i,
+  })
+    .select("_id")
+    .lean();
+
+  const filters = { isDeleted: { op: "ne", value: true } };
+  if (superAdminRole?._id) {
+    filters.role = { op: "ne", value: superAdminRole._id };
+  }
+
   const r = await runQueryWithEnvMediator({
     resource: "users",
     action: "list",
-    filter: { isDeleted: { $ne: true } },
+    filters,
     limit: 200,
     projection: "-passwordHash -refreshTokenHash",
     populate: [
@@ -59,7 +72,16 @@ export const listUsers = async (_req, res) => {
       { path: "deletedBy", select: "username email" },
     ],
   });
-  res.json({ ok: true, data: r.data, engine: r.engine, target: r.target });
+
+  // Extra safety filter in case label is "Super Admin" / "superadmin"
+  const data = (Array.isArray(r.data) ? r.data : []).filter((u) => {
+    const roleName = String(u?.role?.name || u?.role?.label || "")
+      .toLowerCase()
+      .replace(/\s+/g, "");
+    return roleName !== "superadmin";
+  });
+
+  res.json({ ok: true, data, engine: r.engine, target: r.target });
 };
 
 export const getUser = async (req, res) => {
@@ -138,7 +160,8 @@ export const updateUser = async (req, res) => {
     });
 
     if (!existing?.data) {
-      if (req.savedAvatarUrl) deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
+      if (req.savedAvatarUrl)
+        deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
       return res.status(404).json({ ok: false, message: "User not found" });
     }
 

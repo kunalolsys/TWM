@@ -14,9 +14,11 @@ import alterationRoutes from "./alterationRoutes.js";
 import gatePassRoutes from "./gatePassRoutes.js";
 import returnRoutes from "./returnRoutes.js";
 import reportRoutes from "./reportRoutes.js";
+import barcodeRoutes from "./barcodeRoutes.js";
 
 const router = Router();
 router.use("/auth", authRoutes);
+router.use("/barcode", authenticateJwt, scopeLocation, barcodeRoutes);
 router.use("/roles", authenticateJwt, scopeLocation, roleRoutes);
 router.use("/locations", authenticateJwt, scopeLocation, locationRoutes);
 router.use("/terms", authenticateJwt, scopeLocation, termRoutes);

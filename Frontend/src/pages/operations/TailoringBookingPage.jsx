@@ -141,7 +141,7 @@ export function TailoringBookingPage() {
         </div>
         <button
           type="button"
-          onClick={() => navigate("/tailoring/queues/booked")}
+          onClick={() => navigate("/tailoring/queues")}
           className="btn-ghost px-3.5 py-2 text-xs"
         >
           Booking List →
