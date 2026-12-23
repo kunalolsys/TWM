@@ -5,17 +5,17 @@ import { User } from "../models/User.js";
 import { resolveEffectivePermissions } from "../utils/permissionResolver.js";
 
 const ACCESS_SECRET = () =>
-  process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+  process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || "dev_access_secret";
 const REFRESH_SECRET = () =>
-  process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
+  process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || "dev_refresh_secret";
 
 const isProd = process.env.NODE_ENV === "production";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: isProd, // localhost http par false, https prod par true
+  secure: isProd,
   sameSite: isProd ? "none" : "lax",
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  maxAge: 7 * 24 * 60 * 60 * 1000,
   path: "/",
 };
 
@@ -26,6 +26,7 @@ function hashToken(token) {
 function sanitizeUser(user, effectivePermissions) {
   const safe = { ...(user?.toObject ? user.toObject() : user) };
   delete safe.passwordHash;
+  delete safe.password;
   delete safe.refreshTokenHash;
   safe.effectivePermissions = effectivePermissions;
   return safe;
@@ -33,11 +34,10 @@ function sanitizeUser(user, effectivePermissions) {
 
 export const login = async (req, res, next) => {
   try {
-    const identifier = String(
+    const rawIdentifier = String(
       req.body.email || req.body.username || req.body.identifier || "",
-    )
-      .trim()
-      .toLowerCase();
+    ).trim();
+    const identifier = rawIdentifier.toLowerCase();
     const password = String(req.body.password || "");
 
     if (!identifier || !password) {
@@ -47,8 +47,16 @@ export const login = async (req, res, next) => {
       });
     }
 
+    const escaped = rawIdentifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const ciRegex = new RegExp(`^${escaped}$`, "i");
+
     const user = await User.findOne({
-      $or: [{ email: identifier }, { username: identifier }],
+      $or: [
+        { email: identifier },
+        { username: identifier },
+        { email: ciRegex },
+        { username: ciRegex },
+      ],
       isDeleted: { $ne: true },
     }).populate("role", "name label permissions isSystem isDeleted");
 
@@ -58,7 +66,14 @@ export const login = async (req, res, next) => {
         .json({ ok: false, message: "Invalid credentials" });
     }
 
-    const match = await bcrypt.compare(password, user.passwordHash);
+    const storedHash = user.passwordHash || user.password;
+    if (!storedHash) {
+      return res
+        .status(401)
+        .json({ ok: false, message: "Password not set for this user" });
+    }
+
+    const match = await bcrypt.compare(password, storedHash);
     if (!match) {
       return res
         .status(401)

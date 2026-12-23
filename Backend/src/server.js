@@ -22,7 +22,6 @@ process.on("uncaughtException", (err) => {
 const app = express();
 const AVATAR_DIR = path.resolve("uploads/avatars");
 
-// Allow frontend on another origin/port to render <img> from backend
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -42,7 +41,7 @@ app.get("/health", (_req, res) =>
   }),
 );
 
-// Public avatar route — MUST be before app.use("/api", apiRoutes) so auth middleware doesn't block <img>
+// Public avatar route — before /api so auth middleware doesn't block <img>
 app.get("/api/users/avatar/:filename", (req, res) => {
   sendFileResponse(res, {
     dir: AVATAR_DIR,
@@ -54,7 +53,15 @@ app.get("/api/users/avatar/:filename", (req, res) => {
 app.use("/api", apiRoutes);
 app.use(errorHandler);
 
-await connectDb();
+// Connect local Mongoose whenever MongoDB is active (needed by auth/rbac controllers)
+if (!env.useMediator || env.queryMediatorTarget === "mongodb") {
+  await connectDb();
+} else {
+  console.log(
+    `[DB] Skipping local MongoDB connect (mediator target is ${env.queryMediatorTarget})`,
+  );
+}
+
 app.listen(env.port, () =>
   console.log(`HIMAIRA API v5 running on http://localhost:${env.port}`),
 );

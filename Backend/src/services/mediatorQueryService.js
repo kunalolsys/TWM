@@ -33,6 +33,22 @@ const SCOPED_RESOURCES = new Set([
   "returns",
 ]);
 
+function buildDynamicDbConfig(target) {
+  if (target === "mysql" || target === "sql") {
+    return {
+      host: env.mysqlHost,
+      port: env.mysqlPort,
+      user: env.mysqlUser,
+      password: env.mysqlPassword,
+      database: env.mysqlDb,
+    };
+  }
+  return {
+    uri: env.mongoUri,
+    dbName: env.mongoDbName,
+  };
+}
+
 function buildDirectFilter(filters = {}, search = "", Model = null) {
   const mongoFilter = {};
 
@@ -87,7 +103,7 @@ function buildDirectFilter(filters = {}, search = "", Model = null) {
   return mongoFilter;
 }
 
-async function callExternalMediator(envelope) {
+async function callExternalMediator(url, envelope) {
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
@@ -96,7 +112,7 @@ async function callExternalMediator(envelope) {
   try {
     const headers = { "Content-Type": "application/json" };
     if (env.queryMediatorApiKey) headers["x-api-key"] = env.queryMediatorApiKey;
-    const res = await fetch(env.queryMediatorUrl, {
+    const res = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(envelope),
@@ -139,6 +155,25 @@ export async function runQueryWithEnvMediator(
     filters.userId = userId;
   }
 
+  // Array format for stateless mediator v4 (supports both fromDate & toDate together)
+  const filtersArray = [];
+  for (const [field, raw] of Object.entries(filters)) {
+    if (raw === undefined || raw === null || raw === "") continue;
+    if (typeof raw === "object" && !Array.isArray(raw) && "op" in raw) {
+      filtersArray.push({ field, op: raw.op, value: raw.value });
+    } else if (Array.isArray(raw)) {
+      filtersArray.push({ field, op: "in", value: raw });
+    } else {
+      filtersArray.push({ field, op: "eq", value: raw });
+    }
+  }
+  if (payload.fromDate) {
+    filtersArray.push({ field: "createdAt", op: "gte", value: payload.fromDate });
+  }
+  if (payload.toDate) {
+    filtersArray.push({ field: "createdAt", op: "lte", value: payload.toDate });
+  }
+
   const page = Math.max(1, Number(payload.page || 1));
   const limit = Math.max(1, Number(payload.limit || 25));
   const skip = (page - 1) * limit;
@@ -151,22 +186,48 @@ export async function runQueryWithEnvMediator(
   let mongoFilter = null;
 
   if (env.useMediator) {
-    try {
-      mediated = await callExternalMediator({
-        resource: payload.resource,
-        action,
-        id: payload.id,
-        search: payload.search || "",
-        filters,
-        doc: payload.doc,
-        docs: payload.docs,
-        sortField: payload.sortField || "createdAt",
-        sortDir: payload.sortDir || "desc",
-        page,
-        limit,
-        target,
-      });
+    const envelope = {
+      resource: payload.resource,
+      action,
+      id: payload.id,
+      search: payload.search || "",
+      filters: filtersArray,
+      doc: payload.doc,
+      docs: payload.docs,
+      sortField: payload.sortField || "createdAt",
+      sortDir: payload.sortDir || "desc",
+      page,
+      limit,
+      target,
+      dbConfig: payload.dbConfig || buildDynamicDbConfig(target),
+    };
 
+    try {
+      if (env.queryMediatorMode === "execute" && target !== "rest") {
+        const executed = await callExternalMediator(
+          env.queryMediatorExecuteUrl,
+          envelope,
+        );
+        const rows = executed.data ?? [];
+        const total =
+          executed.total ?? (Array.isArray(rows) ? rows.length : rows ? 1 : 0);
+
+        return {
+          engine: "external-mediator-v4",
+          target: executed.target || target,
+          data: rows,
+          meta: {
+            total,
+            page,
+            limit,
+            ...(action === "insertMany"
+              ? { inserted: rows.insertedCount ?? total }
+              : {}),
+          },
+        };
+      }
+
+      mediated = await callExternalMediator(env.queryMediatorUrl, envelope);
       if (mediated.target !== "mongodb") {
         return {
           engine: "external-mediator",
@@ -196,7 +257,12 @@ export async function runQueryWithEnvMediator(
   }
 
   if (payload.fromDate || payload.toDate) {
-    mongoFilter.createdAt = { ...(mongoFilter.createdAt || {}) };
+    mongoFilter.createdAt = {
+      ...(typeof mongoFilter.createdAt === "object" &&
+      mongoFilter.createdAt !== null
+        ? mongoFilter.createdAt
+        : {}),
+    };
     if (payload.fromDate)
       mongoFilter.createdAt.$gte = new Date(payload.fromDate);
     if (payload.toDate) mongoFilter.createdAt.$lte = new Date(payload.toDate);

@@ -49,15 +49,52 @@ export const getUserAvatar = (req, res) => {
 };
 
 export const listUsers = async (_req, res) => {
-  const superAdminRole = await Role.findOne({
-    name: /^superadmin$/i,
-  })
-    .select("_id")
-    .lean();
+  // 1. Fetch all roles via mediator (fallback to Role model if needed)
+  let superAdminRoleIds = new Set();
+
+  try {
+    const rolesRes = await runQueryWithEnvMediator({
+      resource: "roles",
+      action: "list",
+      limit: 200,
+    });
+    const allRoles = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
+    for (const role of allRoles) {
+      const rName = String(role?.name || role?.label || "")
+        .toLowerCase()
+        .replace(/[\s_-]+/g, "");
+      if (rName === "superadmin" && (role?._id || role?.id)) {
+        superAdminRoleIds.add(String(role._id || role.id));
+      }
+    }
+  } catch {
+    // Fallback if roles resource fails
+  }
+
+  // Extra safety fallback via Mongoose if available
+  if (superAdminRoleIds.size === 0) {
+    try {
+      const superAdminRole = await Role.findOne({
+        $or: [
+          { name: /^super[\s_-]*admin$/i },
+          { label: /^super[\s_-]*admin$/i },
+        ],
+      })
+        .select("_id")
+        .lean();
+      if (superAdminRole?._id) {
+        superAdminRoleIds.add(String(superAdminRole._id));
+      }
+    } catch {
+      // ignore if local mongoose is disabled
+    }
+  }
 
   const filters = { isDeleted: { op: "ne", value: true } };
-  if (superAdminRole?._id) {
-    filters.role = { op: "ne", value: superAdminRole._id };
+  if (superAdminRoleIds.size === 1) {
+    filters.role = { op: "ne", value: [...superAdminRoleIds][0] };
+  } else if (superAdminRoleIds.size > 1) {
+    filters.role = { op: "nin", value: [...superAdminRoleIds] };
   }
 
   const r = await runQueryWithEnvMediator({
@@ -73,12 +110,22 @@ export const listUsers = async (_req, res) => {
     ],
   });
 
-  // Extra safety filter in case label is "Super Admin" / "superadmin"
-  const data = (Array.isArray(r.data) ? r.data : []).filter((u) => {
+  // 2. Final safety filter — works whether u.role is populated object OR raw ID string
+  const data = (Array.isArray(r?.data) ? r.data : []).filter((u) => {
+    const roleId = String(u?.role?._id || u?.role?.id || u?.role || "");
+    if (superAdminRoleIds.has(roleId)) return false;
+
     const roleName = String(u?.role?.name || u?.role?.label || "")
       .toLowerCase()
-      .replace(/\s+/g, "");
-    return roleName !== "superadmin";
+      .replace(/[\s_-]+/g, "");
+    if (roleName === "superadmin") return false;
+
+    const username = String(u?.username || "")
+      .toLowerCase()
+      .replace(/[\s_-]+/g, "");
+    if (username === "superadmin") return false;
+
+    return true;
   });
 
   res.json({ ok: true, data, engine: r.engine, target: r.target });
