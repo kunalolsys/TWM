@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
 import { User } from "../models/User.js";
+import { Role } from "../models/Role.js";
 import { Location } from "../models/Location.js";
 import { Term } from "../models/Term.js";
 import { ExpenseHead } from "../models/ExpenseHead.js";
@@ -13,6 +14,7 @@ import { ReconciliationRow } from "../models/ReconciliationRow.js";
 
 const RESOURCE_MODELS = {
   users: User,
+  roles: Role,
   locations: Location,
   terms: Term,
   "expense-heads": ExpenseHead,
@@ -155,7 +157,7 @@ export async function runQueryWithEnvMediator(
     filters.userId = userId;
   }
 
-  // Array format for stateless mediator v4 (supports both fromDate & toDate together)
+  // Array format for stateless mediator v5-prod
   const filtersArray = [];
   for (const [field, raw] of Object.entries(filters)) {
     if (raw === undefined || raw === null || raw === "") continue;
@@ -168,7 +170,11 @@ export async function runQueryWithEnvMediator(
     }
   }
   if (payload.fromDate) {
-    filtersArray.push({ field: "createdAt", op: "gte", value: payload.fromDate });
+    filtersArray.push({
+      field: "createdAt",
+      op: "gte",
+      value: payload.fromDate,
+    });
   }
   if (payload.toDate) {
     filtersArray.push({ field: "createdAt", op: "lte", value: payload.toDate });
@@ -359,4 +365,94 @@ export async function runQueryWithEnvMediator(
     data: rows,
     meta: { total, page: finalPage, limit: finalLimit },
   };
+}
+
+// =========================================================================
+// Universal Mediator v5-prod: Cross-Stack Schema Export & Sync Helpers
+// =========================================================================
+function mapMongooseTypeToNeutral(schemaType) {
+  const inst = String(schemaType?.instance || "").toLowerCase();
+  if (inst === "number") return "decimal";
+  if (inst === "boolean") return "boolean";
+  if (inst === "date") return "date";
+  if (inst === "objectid" || inst === "object id") return "objectid";
+  if (inst === "array") return "array";
+  if (inst === "mixed" || inst === "map" || inst === "embedded") return "json";
+  return "string";
+}
+
+export function buildNeutralSchemasFromModels() {
+  const schemas = {};
+  for (const [resource, Model] of Object.entries(RESOURCE_MODELS)) {
+    const colName = Model?.collection?.name || resource;
+    const paths = Model?.schema?.paths || {};
+    const fields = {};
+
+    for (const [fieldName, schemaType] of Object.entries(paths)) {
+      if (fieldName === "__v" || fieldName.includes("$*")) continue;
+
+      const safeName =
+        fieldName === "_id" ? "_id" : fieldName.replace(/[^a-zA-Z0-9_]/g, "_");
+      if (!safeName || fields[safeName]) continue;
+
+      if (safeName === "_id") {
+        fields._id = { type: "string", primary: true, required: true };
+        continue;
+      }
+
+      const neutralType = mapMongooseTypeToNeutral(schemaType);
+      // MySQL does not allow UNIQUE constraint on JSON/array/object fields
+      const canBeUnique =
+        Boolean(schemaType?.options?.unique) &&
+        (neutralType === "string" || neutralType === "decimal");
+
+      fields[safeName] = {
+        type: neutralType,
+        required: Boolean(schemaType?.isRequired),
+        unique: canBeUnique,
+      };
+    }
+
+    schemas[colName] = { fields };
+  }
+  return schemas;
+}
+
+export async function inspectSchemaViaMediator(
+  target = env.queryMediatorTarget,
+  dbConfig = null,
+) {
+  const normTarget = String(target || env.queryMediatorTarget).toLowerCase();
+  return callExternalMediator(env.queryMediatorInspectSchemaUrl, {
+    target: normTarget,
+    dbConfig: dbConfig || buildDynamicDbConfig(normTarget),
+  });
+}
+
+export async function syncProjectSchemasToMediator(
+  target = env.queryMediatorTarget,
+  dbConfig = null,
+) {
+  const normTarget = String(target || env.queryMediatorTarget).toLowerCase();
+  return callExternalMediator(env.queryMediatorSyncSchemaUrl, {
+    target: normTarget,
+    dbConfig: dbConfig || buildDynamicDbConfig(normTarget),
+    schemas: buildNeutralSchemasFromModels(),
+  });
+}
+
+export async function syncBetweenDbsViaMediator({
+  sourceTarget,
+  sourceDbConfig,
+  destTarget,
+  destDbConfig,
+  tableMap = {},
+}) {
+  return callExternalMediator(env.queryMediatorSyncBetweenDbsUrl, {
+    sourceTarget,
+    sourceDbConfig,
+    destTarget,
+    destDbConfig,
+    tableMap,
+  });
 }

@@ -28,6 +28,15 @@ export const env = {
     process.env.QUERY_MEDIATOR_EXECUTE_URL || "http://localhost:4000/execute",
   queryMediatorPolicyUrl:
     process.env.QUERY_MEDIATOR_POLICY_URL || "http://localhost:4000/policy",
+  queryMediatorInspectSchemaUrl:
+    process.env.QUERY_MEDIATOR_INSPECT_SCHEMA_URL ||
+    "http://localhost:4000/inspect-schema",
+  queryMediatorSyncSchemaUrl:
+    process.env.QUERY_MEDIATOR_SYNC_SCHEMA_URL ||
+    "http://localhost:4000/sync-schema",
+  queryMediatorSyncBetweenDbsUrl:
+    process.env.QUERY_MEDIATOR_SYNC_BETWEEN_DBS_URL ||
+    "http://localhost:4000/sync-between-dbs",
   queryMediatorTarget: (
     process.env.QUERY_MEDIATOR_TARGET || "mongodb"
   ).toLowerCase(),

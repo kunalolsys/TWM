@@ -10,6 +10,10 @@ import { connectDb } from "./config/db.js";
 import apiRoutes from "./routes/index.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { sendFileResponse } from "./utils/fileDownload.js";
+import {
+  inspectSchemaViaMediator,
+  syncProjectSchemasToMediator,
+} from "./services/mediatorQueryService.js";
 
 process.on("unhandledRejection", (reason) => {
   console.error("[Unhandled Rejection]:", reason?.message || reason);
@@ -53,13 +57,56 @@ app.get("/api/users/avatar/:filename", (req, res) => {
 app.use("/api", apiRoutes);
 app.use(errorHandler);
 
-// Connect local Mongoose whenever MongoDB is active (needed by auth/rbac controllers)
-if (!env.useMediator || env.queryMediatorTarget === "mongodb") {
+// =========================================================================
+// Strict DB Verification & Conditional Auto-Schema Sync
+// Rule: Database MUST exist manually; sync tables/collections ONLY if found
+// =========================================================================
+const target = env.queryMediatorTarget; // "mongodb" | "mysql"
+const activeDbName =
+  target === "mysql" || target === "sql"
+    ? String(env.mysqlDb || "").trim()
+    : String(env.mongoDbName || "").trim();
+
+if (!activeDbName) {
+  console.error(
+    `[DB ERROR] Database name is missing in .env for target '${target}'. Refusing to start or auto-create DB.`,
+  );
+  process.exit(1);
+}
+
+// 1. Local Mongoose connect (only when MongoDB is active)
+if (!env.useMediator || target === "mongodb") {
   await connectDb();
 } else {
   console.log(
-    `[DB] Skipping local MongoDB connect (mediator target is ${env.queryMediatorTarget})`,
+    `[DB] Skipping local MongoDB connect (mediator target is ${target})`,
   );
+}
+
+// 2. If Mediator is enabled: check if DB exists first, then sync ONLY if found
+if (env.useMediator) {
+  try {
+    // Verify DB exists via Mediator (returns 404 DB_NOT_FOUND if missing)
+    await inspectSchemaViaMediator(target);
+    console.log(
+      `[DB] Verified existing ${target} database via Mediator: '${activeDbName}'`,
+    );
+
+    // DB exists -> now safely auto-sync missing tables/columns/collections
+    const syncRes = await syncProjectSchemasToMediator(target);
+    const count = Object.keys(syncRes?.report || {}).length;
+    console.log(
+      `[Schema Sync] Synced ${count} tables/collections in '${activeDbName}' (${target})`,
+    );
+  } catch (err) {
+    console.error(
+      `[Schema Sync SKIPPED] Database '${activeDbName}' (${target}) not found or Mediator unavailable: ${err.message}`,
+    );
+    console.error(
+      `[Action Required] Make sure Mediator is running on port 4000 and '${activeDbName}' DB is created manually in ${target}.`,
+    );
+    process.exit(1);
+  }
 }
 
 app.listen(env.port, () =>

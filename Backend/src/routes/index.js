@@ -1,4 +1,5 @@
 import { Router } from "express";
+import schemaSyncRoutes from "./schemaSyncRoutes.js";
 import { authenticateJwt } from "../middleware/authenticateJwt.js";
 import { scopeLocation } from "../middleware/scopeLocation.js";
 import authRoutes from "./authRoutes.js";
@@ -31,4 +32,6 @@ router.use("/alterations", authenticateJwt, scopeLocation, alterationRoutes);
 router.use("/gate-passes", authenticateJwt, scopeLocation, gatePassRoutes);
 router.use("/returns", authenticateJwt, scopeLocation, returnRoutes);
 router.use("/", authenticateJwt, scopeLocation, reportRoutes);
+router.use("/schema-sync", schemaSyncRoutes);
+
 export default router;
