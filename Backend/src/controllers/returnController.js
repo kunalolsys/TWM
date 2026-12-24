@@ -1,4 +1,4 @@
-import { runQueryWithEnvMediator } from "../services/mediatorQueryService.js";
+import { runQueryWithEnvMediator } from "../services/mediatorClient.js";
 
 export const listReturns = async (req, res) => {
   const r = await runQueryWithEnvMediator(

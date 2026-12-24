@@ -1,8 +1,21 @@
 import { isSuperadminRole } from "../utils/permissionResolver.js";
 
+function toIdArray(val) {
+  if (Array.isArray(val)) return val.map(String);
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 export function scopeLocation(req, _res, next) {
   const isSuper = isSuperadminRole(req.user?.role);
-  const allowed = (req.user?.locations || []).map(String);
+  const allowed = toIdArray(req.user?.locations);
   const requested = req.query.locationId || req.body?.locationId;
 
   if (isSuper) {

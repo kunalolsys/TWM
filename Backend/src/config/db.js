@@ -4,16 +4,16 @@ import { env } from "./env.js";
 export async function connectDb() {
   mongoose.set("strictQuery", true);
 
-  const dbName = String(env.mongoDbName || "").trim();
+  const dbName = String(env.dbName || "").trim();
   if (!dbName) {
     throw new Error(
-      "MONGO_DB_NAME is missing in .env — refusing to fall back to default 'test' database",
+      "DB_NAME is missing in .env — refusing to fall back to default 'test' database",
     );
   }
 
   await mongoose.connect(env.mongoUri, {
     dbName,
-    autoIndex: false, // Startup par empty collections/DB auto-create nahi hoga
+    autoIndex: false,
     autoCreate: false,
   });
 

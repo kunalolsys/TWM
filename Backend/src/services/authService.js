@@ -5,7 +5,7 @@ import {
   verifyRefreshToken,
 } from "../utils/jwtTokens.js";
 import { hashToken } from "../utils/tokenHash.js";
-import { runQueryWithEnvMediator } from "./mediatorQueryService.js";
+import { runQueryWithEnvMediator } from "./mediatorClient.js";
 
 export async function authenticateUser(username, password) {
   const found = await runQueryWithEnvMediator({

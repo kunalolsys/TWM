@@ -1,4 +1,4 @@
-import { runQueryWithEnvMediator } from "./mediatorQueryService.js";
+import { runQueryWithEnvMediator } from "./mediatorClient.js";
 
 export async function createManualBillRecord(payload, locationScope, username) {
   const items = payload.items || [];

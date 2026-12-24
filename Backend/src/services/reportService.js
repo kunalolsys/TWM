@@ -1,4 +1,4 @@
-import { runQueryWithEnvMediator } from "./mediatorQueryService.js";
+import { runQueryWithEnvMediator } from "./mediatorClient.js";
 
 const REPORT_TO_RESOURCE = {
   "manual-bills": "manual-bills",

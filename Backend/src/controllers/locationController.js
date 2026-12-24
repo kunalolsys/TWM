@@ -1,5 +1,5 @@
 import { sanitizeAddressHtml } from "../utils/htmlSanitizer.js";
-import { runQueryWithEnvMediator } from "../services/mediatorQueryService.js";
+import { runQueryWithEnvMediator } from "../services/mediatorClient.js";
 
 export const listLocations = async (_req, res) => {
   const r = await runQueryWithEnvMediator({

@@ -1,13 +1,17 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
-import { User } from "../models/User.js";
-import { resolveEffectivePermissions } from "../utils/permissionResolver.js";
+import { runQueryWithEnvMediator } from "../services/mediatorClient.js";
+import { invalidatePermissionCache, resolveEffectivePermissions } from "../utils/permissionResolver.js";
 
 const ACCESS_SECRET = () =>
-  process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || "dev_access_secret";
+  process.env.JWT_ACCESS_SECRET ||
+  process.env.JWT_SECRET ||
+  "dev_access_secret";
 const REFRESH_SECRET = () =>
-  process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || "dev_refresh_secret";
+  process.env.JWT_REFRESH_SECRET ||
+  process.env.JWT_SECRET ||
+  "dev_refresh_secret";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -24,12 +28,30 @@ function hashToken(token) {
 }
 
 function sanitizeUser(user, effectivePermissions) {
-  const safe = { ...(user?.toObject ? user.toObject() : user) };
+  const safe = { ...(user || {}) };
   delete safe.passwordHash;
+  delete safe.password_hash;
   delete safe.password;
   delete safe.refreshTokenHash;
   safe.effectivePermissions = effectivePermissions;
   return safe;
+}
+
+async function attachRoleIfNeeded(user) {
+  if (!user || !user.role || typeof user.role === "object") return user;
+  try {
+    const roleRes = await runQueryWithEnvMediator({
+      resource: "roles",
+      action: "get",
+      id: String(user.role),
+    });
+    if (roleRes?.data && !roleRes.data.isDeleted) {
+      return { ...user, role: roleRes.data };
+    }
+  } catch {
+    // keep raw role id if role lookup fails
+  }
+  return user;
 }
 
 export const login = async (req, res, next) => {
@@ -47,26 +69,32 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const escaped = rawIdentifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const ciRegex = new RegExp(`^${escaped}$`, "i");
+    // Lookup by email first, then username (works on both MySQL & MongoDB)
+    let userRes = await runQueryWithEnvMediator({
+      resource: "users",
+      action: "get",
+      filters: { email: identifier, isDeleted: { op: "ne", value: true } },
+    });
 
-    const user = await User.findOne({
-      $or: [
-        { email: identifier },
-        { username: identifier },
-        { email: ciRegex },
-        { username: ciRegex },
-      ],
-      isDeleted: { $ne: true },
-    }).populate("role", "name label permissions isSystem isDeleted");
+    if (!userRes?.data) {
+      userRes = await runQueryWithEnvMediator({
+        resource: "users",
+        action: "get",
+        filters: {
+          username: rawIdentifier,
+          isDeleted: { op: "ne", value: true },
+        },
+      });
+    }
 
-    if (!user || user.status === "Blocked") {
+    let user = userRes?.data;
+    if (!user || user.isDeleted || user.status === "Blocked") {
       return res
         .status(401)
         .json({ ok: false, message: "Invalid credentials" });
     }
 
-    const storedHash = user.passwordHash || user.password;
+    const storedHash = user.passwordHash || user.password_hash || user.password;
     if (!storedHash) {
       return res
         .status(401)
@@ -80,7 +108,8 @@ export const login = async (req, res, next) => {
         .json({ ok: false, message: "Invalid credentials" });
     }
 
-    const payload = { sub: String(user._id) };
+    const userId = String(user._id || user.id);
+    const payload = { sub: userId };
     const accessToken = jwt.sign(payload, ACCESS_SECRET(), {
       expiresIn: process.env.JWT_ACCESS_EXPIRES || "15m",
     });
@@ -88,12 +117,19 @@ export const login = async (req, res, next) => {
       expiresIn: process.env.JWT_REFRESH_EXPIRES || "7d",
     });
 
-    user.refreshTokenHash = hashToken(refreshToken);
-    user.lastLoginAt = new Date();
-    await user.save();
+    await runQueryWithEnvMediator({
+      resource: "users",
+      action: "update",
+      id: userId,
+      doc: {
+        refreshTokenHash: hashToken(refreshToken),
+        lastLoginAt: new Date(),
+      },
+    });
 
+    user = await attachRoleIfNeeded(user);
     res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
-
+    invalidatePermissionCache(userId);
     const effectivePermissions = await resolveEffectivePermissions(user);
 
     return res.json({
@@ -122,12 +158,14 @@ export const refresh = async (req, res) => {
     const decoded = jwt.verify(token, REFRESH_SECRET());
     const userId = decoded.sub || decoded.id || decoded._id;
 
-    const user = await User.findOne({
-      _id: userId,
-      isDeleted: { $ne: true },
-    }).populate("role", "name label permissions isSystem isDeleted");
+    const userRes = await runQueryWithEnvMediator({
+      resource: "users",
+      action: "get",
+      id: userId,
+    });
+    const user = userRes?.data;
 
-    if (!user || user.status === "Blocked") {
+    if (!user || user.isDeleted || user.status === "Blocked") {
       res.clearCookie("refreshToken", { ...COOKIE_OPTIONS, maxAge: 0 });
       return res.status(401).json({
         ok: false,
@@ -145,9 +183,13 @@ export const refresh = async (req, res) => {
       });
     }
 
-    const accessToken = jwt.sign({ sub: String(user._id) }, ACCESS_SECRET(), {
-      expiresIn: process.env.JWT_ACCESS_EXPIRES || "15m",
-    });
+    const accessToken = jwt.sign(
+      { sub: String(user._id || user.id) },
+      ACCESS_SECRET(),
+      {
+        expiresIn: process.env.JWT_ACCESS_EXPIRES || "15m",
+      },
+    );
 
     return res.json({
       ok: true,
@@ -170,10 +212,12 @@ export const logout = async (req, res) => {
       const decoded = jwt.decode(token);
       const userId = decoded?.sub || decoded?.id || decoded?._id;
       if (userId) {
-        await User.updateOne(
-          { _id: userId },
-          { $set: { refreshTokenHash: "" } },
-        );
+        await runQueryWithEnvMediator({
+          resource: "users",
+          action: "update",
+          id: userId,
+          doc: { refreshTokenHash: "" },
+        });
       }
     }
   } catch {

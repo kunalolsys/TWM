@@ -10,10 +10,36 @@ import { connectDb } from "./config/db.js";
 import apiRoutes from "./routes/index.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { sendFileResponse } from "./utils/fileDownload.js";
-import {
-  inspectSchemaViaMediator,
-  syncProjectSchemasToMediator,
-} from "./services/mediatorQueryService.js";
+import { mediator } from "./services/mediatorClient.js";
+
+// Project Models for auto table/collection sync
+import { User } from "./models/User.js";
+import { Role } from "./models/Role.js";
+import { Location } from "./models/Location.js";
+import { Term } from "./models/Term.js";
+import { ExpenseHead } from "./models/ExpenseHead.js";
+import { TablePreference } from "./models/TablePreference.js";
+import { ManualBill } from "./models/ManualBill.js";
+import { TailoringOrder } from "./models/TailoringOrder.js";
+import { AlterationOrder } from "./models/AlterationOrder.js";
+import { GatePass } from "./models/GatePass.js";
+import { ReturnArticle } from "./models/ReturnArticle.js";
+import { ReconciliationRow } from "./models/ReconciliationRow.js";
+
+const PROJECT_MODELS = [
+  User,
+  Role,
+  Location,
+  Term,
+  ExpenseHead,
+  TablePreference,
+  ManualBill,
+  TailoringOrder,
+  AlterationOrder,
+  GatePass,
+  ReturnArticle,
+  ReconciliationRow,
+];
 
 process.on("unhandledRejection", (reason) => {
   console.error("[Unhandled Rejection]:", reason?.message || reason);
@@ -26,11 +52,7 @@ process.on("uncaughtException", (err) => {
 const app = express();
 const AVATAR_DIR = path.resolve("uploads/avatars");
 
-app.use(
-  helmet({
-    crossOriginResourcePolicy: { policy: "cross-origin" },
-  }),
-);
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors({ origin: env.clientUrl, credentials: true }));
 app.use(cookieParser());
 app.use(express.json({ limit: "5mb" }));
@@ -39,13 +61,13 @@ app.use(rateLimit({ windowMs: 60_000, max: 300 }));
 app.get("/health", (_req, res) =>
   res.json({
     ok: true,
-    service: "himaira-erp-api-v5",
+    service: "himaira-erp-api-v6",
     useMediator: env.useMediator,
-    queryTarget: env.queryMediatorTarget,
+    dbTarget: env.dbTarget,
+    dbName: env.dbName,
   }),
 );
 
-// Public avatar route — before /api so auth middleware doesn't block <img>
 app.get("/api/users/avatar/:filename", (req, res) => {
   sendFileResponse(res, {
     dir: AVATAR_DIR,
@@ -57,58 +79,46 @@ app.get("/api/users/avatar/:filename", (req, res) => {
 app.use("/api", apiRoutes);
 app.use(errorHandler);
 
-// =========================================================================
-// Strict DB Verification & Conditional Auto-Schema Sync
-// Rule: Database MUST exist manually; sync tables/collections ONLY if found
-// =========================================================================
-const target = env.queryMediatorTarget; // "mongodb" | "mysql"
-const activeDbName =
-  target === "mysql" || target === "sql"
-    ? String(env.mysqlDb || "").trim()
-    : String(env.mongoDbName || "").trim();
-
-if (!activeDbName) {
+if (!env.dbName) {
   console.error(
-    `[DB ERROR] Database name is missing in .env for target '${target}'. Refusing to start or auto-create DB.`,
+    `[DB ERROR] DB_NAME is missing in .env for target '${env.dbTarget}'. Refusing to start.`,
   );
   process.exit(1);
 }
 
-// 1. Local Mongoose connect (only when MongoDB is active)
-if (!env.useMediator || target === "mongodb") {
+// Local Mongoose connect only when MongoDB is active
+if (!env.useMediator || env.dbTarget === "mongodb") {
   await connectDb();
 } else {
   console.log(
-    `[DB] Skipping local MongoDB connect (mediator target is ${target})`,
+    `[DB] Skipping local MongoDB connect (DB_TARGET is '${env.dbTarget}')`,
   );
 }
 
-// 2. If Mediator is enabled: check if DB exists first, then sync ONLY if found
+// Strict check: verify existing DB via Mediator v6, then auto-sync tables/collections
 if (env.useMediator) {
   try {
-    // Verify DB exists via Mediator (returns 404 DB_NOT_FOUND if missing)
-    await inspectSchemaViaMediator(target);
+    await mediator.inspect();
     console.log(
-      `[DB] Verified existing ${target} database via Mediator: '${activeDbName}'`,
+      `[DB] Verified existing ${env.dbTarget} database via Mediator v6: '${env.dbName}'`,
     );
 
-    // DB exists -> now safely auto-sync missing tables/columns/collections
-    const syncRes = await syncProjectSchemasToMediator(target);
+    const syncRes = await mediator.syncMongooseModels(PROJECT_MODELS);
     const count = Object.keys(syncRes?.report || {}).length;
     console.log(
-      `[Schema Sync] Synced ${count} tables/collections in '${activeDbName}' (${target})`,
+      `[Schema Sync] Synced ${count} tables/collections in '${env.dbName}' (${env.dbTarget})`,
     );
   } catch (err) {
     console.error(
-      `[Schema Sync SKIPPED] Database '${activeDbName}' (${target}) not found or Mediator unavailable: ${err.message}`,
+      `[DB CHECK FAILED] '${env.dbName}' (${env.dbTarget}): ${err.message}`,
     );
     console.error(
-      `[Action Required] Make sure Mediator is running on port 4000 and '${activeDbName}' DB is created manually in ${target}.`,
+      `[Action] Start Mediator v6 on port 4000 and ensure '${env.dbName}' DB exists manually.`,
     );
     process.exit(1);
   }
 }
 
 app.listen(env.port, () =>
-  console.log(`HIMAIRA API v5 running on http://localhost:${env.port}`),
+  console.log(`HIMAIRA API v6 running on http://localhost:${env.port}`),
 );

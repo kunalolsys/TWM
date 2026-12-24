@@ -1,5 +1,5 @@
 import { queryReport } from "../services/reportService.js";
-import { runQueryWithEnvMediator } from "../services/mediatorQueryService.js";
+import { runQueryWithEnvMediator } from "../services/mediatorClient.js";
 import { toCsv } from "../utils/csvExporter.js";
 
 export const dashboardSummary = async (req, res) => {

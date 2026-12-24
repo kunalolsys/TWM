@@ -1,5 +1,5 @@
 import { createManualBillRecord } from "../services/billingService.js";
-import { runQueryWithEnvMediator } from "../services/mediatorQueryService.js";
+import { runQueryWithEnvMediator } from "../services/mediatorClient.js";
 
 export const listManualBills = async (req, res) => {
   const r = await runQueryWithEnvMediator(

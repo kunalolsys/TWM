@@ -19,6 +19,7 @@ import barcodeRoutes from "./barcodeRoutes.js";
 
 const router = Router();
 router.use("/auth", authRoutes);
+router.use("/schema-sync", schemaSyncRoutes);
 router.use("/barcode", authenticateJwt, scopeLocation, barcodeRoutes);
 router.use("/roles", authenticateJwt, scopeLocation, roleRoutes);
 router.use("/locations", authenticateJwt, scopeLocation, locationRoutes);
@@ -32,6 +33,5 @@ router.use("/alterations", authenticateJwt, scopeLocation, alterationRoutes);
 router.use("/gate-passes", authenticateJwt, scopeLocation, gatePassRoutes);
 router.use("/returns", authenticateJwt, scopeLocation, returnRoutes);
 router.use("/", authenticateJwt, scopeLocation, reportRoutes);
-router.use("/schema-sync", schemaSyncRoutes);
 
 export default router;
