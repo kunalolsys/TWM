@@ -86,8 +86,12 @@ if (!env.dbName) {
   process.exit(1);
 }
 
-// Local Mongoose connect only when MongoDB is active
-if (!env.useMediator || env.dbTarget === "mongodb") {
+const isMongoTarget =
+  String(env.dbTarget || "").toLowerCase() === "mongodb" ||
+  String(env.dbTarget || "").toLowerCase() === "mongo";
+
+// Local Mongoose connect only when MongoDB is the active target
+if (isMongoTarget) {
   await connectDb();
 } else {
   console.log(
@@ -95,7 +99,7 @@ if (!env.useMediator || env.dbTarget === "mongodb") {
   );
 }
 
-// Strict check: verify existing DB via Mediator v6, then auto-sync tables/collections
+// Verify DB via Mediator v6 & auto-sync tables/collections (fail-safe fallback if offline)
 if (env.useMediator) {
   try {
     await mediator.inspect();
@@ -109,14 +113,15 @@ if (env.useMediator) {
       `[Schema Sync] Synced ${count} tables/collections in '${env.dbName}' (${env.dbTarget})`,
     );
   } catch (err) {
-    console.error(
-      `[DB CHECK FAILED] '${env.dbName}' (${env.dbTarget}): ${err.message}`,
+    console.warn(`[MEDIATOR OFFLINE] ${err.message}`);
+    console.warn(
+      `[FALLBACK] Continuing directly on .env DB_TARGET='${env.dbTarget}' ('${env.dbName}')`,
     );
-    console.error(
-      `[Action] Start Mediator v6 on port 4000 and ensure '${env.dbName}' DB exists manually.`,
-    );
-    process.exit(1);
   }
+} else {
+  console.log(
+    `[DB] USE_MEDIATOR=false — running directly on '${env.dbTarget}' ('${env.dbName}')`,
+  );
 }
 
 app.listen(env.port, () =>

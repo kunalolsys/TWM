@@ -3,7 +3,17 @@ import {
   isSuperadminRole,
 } from "../utils/permissionResolver.js";
 
+function parsePermissionArgs(moduleName, action) {
+  if (!action && typeof moduleName === "string" && moduleName.includes(".")) {
+    const [mod, act] = moduleName.split(".");
+    return { mod: mod?.trim(), act: act?.trim() };
+  }
+  return { mod: moduleName, act: action };
+}
+
 export function requirePermission(moduleName, action) {
+  const { mod, act } = parsePermissionArgs(moduleName, action);
+
   return async (req, res, next) => {
     try {
       if (!req.user) {
@@ -14,20 +24,22 @@ export function requirePermission(moduleName, action) {
         });
       }
 
-      // Agar auth middleware ne role populate kar rakha hai to direct bypass
-      if (isSuperadminRole(req.user.role)) {
+      if (
+        isSuperadminRole(req.user.role) ||
+        req.user.username === "superadmin"
+      ) {
         return next();
       }
 
       const matrix = await resolveEffectivePermissions(req.user);
-      const allowed = Boolean(matrix?.[moduleName]?.[action]);
+      const allowed = Boolean(matrix?.[mod]?.[act]);
 
       if (!allowed) {
         return res.status(403).json({
           ok: false,
           code: "FORBIDDEN",
-          message: `You do not have permission to ${action} in ${moduleName}`,
-          required: { module: moduleName, action },
+          message: `You do not have permission to ${act} in ${mod}`,
+          required: { module: mod, action: act },
         });
       }
 

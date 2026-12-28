@@ -1,6 +1,7 @@
 // Plug-and-Play Universal SDK for Mediator v6 — Zero project-specific code
 import crypto from "crypto";
 import { env } from "../config/env.js";
+import { runDirectQuery } from "./directDbAdapter.js";
 
 function normalizeTarget(rawTarget = "mongodb") {
   const t = String(rawTarget || "mongodb")
@@ -301,6 +302,7 @@ const SCOPED_RESOURCES = new Set([
 ]);
 
 // Universal query wrapper — drop-in replacement for all controllers
+// Auto-falls back to direct .env DB (MongoDB/MySQL) if Mediator is offline or USE_MEDIATOR=false
 export async function runQueryWithEnvMediator(
   payload = {},
   locationScope = null,
@@ -327,47 +329,81 @@ export async function runQueryWithEnvMediator(
   const page = Math.max(1, Number(payload.page || 1));
   const limit = Math.min(500, Math.max(1, Number(payload.limit || 25)));
 
-  const executed = await mediator.query(payload.resource, action, {
-    target,
-    dbConfig: payload.dbConfig || buildDbConfig(target),
-    id: payload.id ?? null,
-    search: String(payload.search || "").trim(),
-    searchFields: Array.isArray(payload.searchFields)
-      ? payload.searchFields
-      : [],
-    filters,
-    doc: payload.doc ?? null,
-    docs: Array.isArray(payload.docs) ? payload.docs : [],
-    sortField: payload.sortField || "createdAt",
-    sortDir:
-      String(payload.sortDir || "desc").toLowerCase() === "asc"
-        ? "asc"
-        : "desc",
-    page,
-    limit,
-  });
-
-  const data = normalizeResultData(action, executed.data);
-  const total =
-    typeof executed.total === "number"
-      ? executed.total
-      : Array.isArray(data)
-        ? data.length
-        : data
-          ? 1
-          : 0;
-
-  return {
-    engine: "mediator-v6",
-    target: executed.target || target,
-    data,
-    meta: {
-      total,
+  // 1. If Mediator is explicitly disabled in .env, run directly on target DB
+  if (env.useMediator === false) {
+    return runDirectQuery({
+      ...payload,
+      target,
+      action,
+      filters,
       page,
       limit,
-      ...(action === "insertMany"
-        ? { inserted: executed.data?.insertedCount ?? total }
-        : {}),
-    },
-  };
+    });
+  }
+
+  // 2. Try Mediator v6 first, fallback to direct DB if unreachable/down/timeout
+  try {
+    const executed = await mediator.query(payload.resource, action, {
+      target,
+      dbConfig: payload.dbConfig || buildDbConfig(target),
+      id: payload.id ?? null,
+      search: String(payload.search || "").trim(),
+      searchFields: Array.isArray(payload.searchFields)
+        ? payload.searchFields
+        : [],
+      filters,
+      doc: payload.doc ?? null,
+      docs: Array.isArray(payload.docs) ? payload.docs : [],
+      sortField: payload.sortField || "createdAt",
+      sortDir:
+        String(payload.sortDir || "desc").toLowerCase() === "asc"
+          ? "asc"
+          : "desc",
+      page,
+      limit,
+    });
+
+    const data = normalizeResultData(action, executed.data);
+    const total =
+      typeof executed.total === "number"
+        ? executed.total
+        : Array.isArray(data)
+          ? data.length
+          : data
+            ? 1
+            : 0;
+
+    return {
+      engine: "mediator-v6",
+      target: executed.target || target,
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        ...(action === "insertMany"
+          ? { inserted: executed.data?.insertedCount ?? total }
+          : {}),
+      },
+    };
+  } catch (err) {
+    if (
+      err.code === "MEDIATOR_UNAVAILABLE" ||
+      err.code === "MEDIATOR_TIMEOUT" ||
+      err.status >= 502
+    ) {
+      console.warn(
+        `[MEDIATOR DOWN] Falling back to direct ${target} DB (${err.message})`,
+      );
+      return runDirectQuery({
+        ...payload,
+        target,
+        action,
+        filters,
+        page,
+        limit,
+      });
+    }
+    throw err;
+  }
 }

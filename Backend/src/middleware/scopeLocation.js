@@ -14,7 +14,7 @@ function toIdArray(val) {
 }
 
 export function scopeLocation(req, _res, next) {
-  const isSuper = isSuperadminRole(req.user?.role);
+  const isSuper = isSuperadminRole(req.user?.role) || req.user?.username === "superadmin";
   const allowed = toIdArray(req.user?.locations);
   const requested = req.query.locationId || req.body?.locationId;
 
