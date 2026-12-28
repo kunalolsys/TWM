@@ -1,60 +1,31 @@
-// Plug-and-Play Universal SDK for Mediator v6 — Zero project-specific code
 import crypto from "crypto";
 import { env } from "../config/env.js";
+import {
+  SCOPED_RESOURCES,
+  normalizeTarget,
+  buildDbConfig,
+} from "../config/mediator.config.js";
 import { runDirectQuery } from "./directDbAdapter.js";
 
-function normalizeTarget(rawTarget = "mongodb") {
-  const t = String(rawTarget || "mongodb")
-    .toLowerCase()
-    .trim();
-  if (t === "sql") return "mysql";
-  if (t === "mongo") return "mongodb";
-  return t;
-}
-
-function buildDbConfig(target = env.dbTarget) {
-  const norm = normalizeTarget(target || env.dbTarget);
-  if (norm === "mysql") {
-    return {
-      host: env.dbHost || "127.0.0.1",
-      port: Number(env.dbPort || 3306),
-      user: env.dbUser || "root",
-      password: env.dbPassword || "",
-      database: String(env.dbName || "").trim(),
-    };
-  }
-  return {
-    uri: env.mongoUri || "mongodb://127.0.0.1:27017",
-    dbName: String(env.dbName || "").trim(),
-  };
-}
+let mediatorDownUntil = 0;
 
 function sanitizeFilters(rawFilters = {}, fromDate = null, toDate = null) {
   const clean = {};
 
   for (const [key, val] of Object.entries(rawFilters || {})) {
     if (val === undefined || val === null || val === "") continue;
-
-    // Preserve operator objects like { op: "in", value: [...] }
     if (typeof val === "object" && !Array.isArray(val) && "op" in val) {
       if (val.value === undefined || val.value === null) continue;
       if (Array.isArray(val.value) && val.value.length === 0) continue;
       clean[key] = val;
       continue;
     }
-
-    // Empty arrays skip
     if (Array.isArray(val) && val.length === 0) continue;
-
     clean[key] = val;
   }
 
-  if (fromDate) {
-    clean.createdAt = { op: "gte", value: fromDate };
-  }
-  if (toDate) {
-    clean.createdAt = { op: "lte", value: toDate };
-  }
+  if (fromDate) clean.createdAt = { op: "gte", value: fromDate };
+  if (toDate) clean.createdAt = { op: "lte", value: toDate };
 
   return clean;
 }
@@ -70,11 +41,9 @@ function normalizeResultData(action, rawData) {
     }
     return rawData;
   }
-
   if (action === "list" || action === "distinct") {
     return Array.isArray(rawData) ? rawData : rawData ? [rawData] : [];
   }
-
   return rawData ?? null;
 }
 
@@ -90,10 +59,7 @@ export class MediatorClient {
     dbConfig = {},
     timeoutMs = 8000,
   } = {}) {
-    this.baseUrl = String(baseUrl || "http://localhost:4000").replace(
-      /\/$/,
-      "",
-    );
+    this.baseUrl = String(baseUrl || "http://localhost:4000").replace(/\/$/, "");
     this.apiKey = String(apiKey || "").trim();
     this.target = normalizeTarget(target);
     this.dbConfig = dbConfig;
@@ -127,7 +93,6 @@ export class MediatorClient {
         err.code = json.code || "MEDIATOR_ERROR";
         throw err;
       }
-
       return json;
     } catch (err) {
       if (err.name === "AbortError") {
@@ -156,12 +121,7 @@ export class MediatorClient {
     return this.call("/sync-schema", { target, dbConfig, schemas });
   }
 
-  // Universal helper — works for ANY Node/Mongoose project (zero hardcoded models)
-  syncMongooseModels(
-    models = [],
-    target = this.target,
-    dbConfig = this.dbConfig,
-  ) {
+  syncMongooseModels(models = [], target = this.target, dbConfig = this.dbConfig) {
     const schemas = {};
     for (const Model of models) {
       const colName = Model?.collection?.name;
@@ -172,9 +132,7 @@ export class MediatorClient {
       for (const [fieldName, schemaType] of Object.entries(paths)) {
         if (fieldName === "__v" || fieldName.includes("$*")) continue;
         const safeName =
-          fieldName === "_id"
-            ? "_id"
-            : fieldName.replace(/[^a-zA-Z0-9_]/g, "_");
+          fieldName === "_id" ? "_id" : fieldName.replace(/[^a-zA-Z0-9_]/g, "_");
         if (!safeName || fields[safeName]) continue;
 
         if (safeName === "_id") {
@@ -201,10 +159,8 @@ export class MediatorClient {
             (type === "string" || type === "decimal"),
         };
       }
-
       schemas[colName] = { fields };
     }
-
     return this.sync(schemas, target, dbConfig);
   }
 
@@ -216,7 +172,6 @@ export class MediatorClient {
     return this.call("/execute", { resource, action, ...opts });
   }
 
-  // Universal Idempotent Seeder — auto-generates _id & prevents duplicates on MySQL & MongoDB
   async seedResource(
     resource,
     uniqueFields = [],
@@ -228,15 +183,10 @@ export class MediatorClient {
     for (const doc of records) {
       const filters = {};
       for (const field of uniqueFields) {
-        if (
-          doc[field] !== undefined &&
-          doc[field] !== null &&
-          doc[field] !== ""
-        ) {
+        if (doc[field] !== undefined && doc[field] !== null && doc[field] !== "") {
           filters[field] = doc[field];
         }
       }
-
       if (Object.keys(filters).length === 0) {
         report.skipped++;
         continue;
@@ -248,10 +198,7 @@ export class MediatorClient {
 
       if (existing && existingId) {
         if (updateIfExists) {
-          await this.query(resource, "update", {
-            id: existingId,
-            doc,
-          });
+          await this.query(resource, "update", { id: existingId, doc });
           report.updated++;
         } else {
           report.skipped++;
@@ -259,11 +206,8 @@ export class MediatorClient {
         continue;
       }
 
-      // Always ensure a valid 24-char hex _id so MySQL never stores ""
       const docToSave = { ...doc };
-      if (!docToSave._id && !docToSave.id) {
-        docToSave._id = generateHexId();
-      }
+      if (!docToSave._id && !docToSave.id) docToSave._id = generateHexId();
 
       try {
         await this.query(resource, "create", { doc: docToSave });
@@ -280,7 +224,6 @@ export class MediatorClient {
         }
       }
     }
-
     return report;
   }
 }
@@ -293,16 +236,7 @@ export const mediator = new MediatorClient({
   timeoutMs: env.mediatorTimeoutMs,
 });
 
-const SCOPED_RESOURCES = new Set([
-  "manual-bills",
-  "tailoring",
-  "alterations",
-  "gate-passes",
-  "returns",
-]);
-
-// Universal query wrapper — drop-in replacement for all controllers
-// Auto-falls back to direct .env DB (MongoDB/MySQL) if Mediator is offline or USE_MEDIATOR=false
+// Universal Hybrid Query Runner with Smart Circuit Breaker
 export async function runQueryWithEnvMediator(
   payload = {},
   locationScope = null,
@@ -312,9 +246,7 @@ export async function runQueryWithEnvMediator(
   const action = String(payload.action || "list").trim();
 
   const rawFilters = { ...(payload.filters || {}) };
-  if (payload.id && !rawFilters._id) {
-    rawFilters._id = payload.id;
-  }
+  if (payload.id && !rawFilters._id) rawFilters._id = payload.id;
   if (SCOPED_RESOURCES.has(payload.resource) && Array.isArray(locationScope)) {
     rawFilters.locationId =
       locationScope.length > 0
@@ -329,8 +261,8 @@ export async function runQueryWithEnvMediator(
   const page = Math.max(1, Number(payload.page || 1));
   const limit = Math.min(500, Math.max(1, Number(payload.limit || 25)));
 
-  // 1. If Mediator is explicitly disabled in .env, run directly on target DB
-  if (env.useMediator === false) {
+  // Fast path: Mediator disabled in .env OR in cooldown after being unreachable
+  if (env.useMediator === false || Date.now() < mediatorDownUntil) {
     return runDirectQuery({
       ...payload,
       target,
@@ -341,24 +273,19 @@ export async function runQueryWithEnvMediator(
     });
   }
 
-  // 2. Try Mediator v6 first, fallback to direct DB if unreachable/down/timeout
   try {
     const executed = await mediator.query(payload.resource, action, {
       target,
       dbConfig: payload.dbConfig || buildDbConfig(target),
       id: payload.id ?? null,
       search: String(payload.search || "").trim(),
-      searchFields: Array.isArray(payload.searchFields)
-        ? payload.searchFields
-        : [],
+      searchFields: Array.isArray(payload.searchFields) ? payload.searchFields : [],
       filters,
       doc: payload.doc ?? null,
       docs: Array.isArray(payload.docs) ? payload.docs : [],
       sortField: payload.sortField || "createdAt",
       sortDir:
-        String(payload.sortDir || "desc").toLowerCase() === "asc"
-          ? "asc"
-          : "desc",
+        String(payload.sortDir || "desc").toLowerCase() === "asc" ? "asc" : "desc",
       page,
       limit,
     });
@@ -392,8 +319,11 @@ export async function runQueryWithEnvMediator(
       err.code === "MEDIATOR_TIMEOUT" ||
       err.status >= 502
     ) {
+      mediatorDownUntil = Date.now() + env.mediatorRetryCooldownMs;
       console.warn(
-        `[MEDIATOR DOWN] Falling back to direct ${target} DB (${err.message})`,
+        `[MEDIATOR DOWN] Switching to direct ${target} DB for ${Math.round(
+          env.mediatorRetryCooldownMs / 1000,
+        )}s (${err.message})`,
       );
       return runDirectQuery({
         ...payload,

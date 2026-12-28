@@ -1,7 +1,9 @@
 import crypto from "crypto";
+import mongoose from "mongoose";
 import { env } from "../config/env.js";
+import { normalizeTarget, RESOURCE_TABLE_MAP } from "../config/mediator.config.js";
 
-// MongoDB models map (exact collection/resource names)
+// MongoDB models
 import { User } from "../models/User.js";
 import { Role } from "../models/Role.js";
 import { Location } from "../models/Location.js";
@@ -58,11 +60,27 @@ function generateHexId() {
   return crypto.randomBytes(12).toString("hex");
 }
 
+function buildMongoIdFilter(id) {
+  if (
+    typeof id === "string" &&
+    mongoose.Types.ObjectId.isValid(id) &&
+    /^[0-9a-fA-F]{24}$/.test(id)
+  ) {
+    return { $or: [{ _id: id }, { _id: new mongoose.Types.ObjectId(id) }] };
+  }
+  return { _id: id };
+}
+
 function buildMongoFilter(filters = {}, search = "", searchFields = []) {
   const clean = {};
 
   for (const [k, v] of Object.entries(filters || {})) {
     if (v === undefined || v === null || v === "") continue;
+
+    if (k === "$or" && Array.isArray(v)) {
+      clean.$or = v;
+      continue;
+    }
 
     if (typeof v === "object" && !Array.isArray(v) && "op" in v) {
       if (v.op === "in") clean[k] = { $in: v.value };
@@ -83,7 +101,13 @@ function buildMongoFilter(filters = {}, search = "", searchFields = []) {
 
   if (search && Array.isArray(searchFields) && searchFields.length > 0) {
     const regex = { $regex: search, $options: "i" };
-    clean.$or = searchFields.map((field) => ({ [field]: regex }));
+    const orList = searchFields.map((field) => ({ [field]: regex }));
+    if (clean.$or) {
+      clean.$and = [{ $or: clean.$or }, { $or: orList }];
+      delete clean.$or;
+    } else {
+      clean.$or = orList;
+    }
   }
 
   return clean;
@@ -95,60 +119,59 @@ function buildMysqlWhere(filters = {}, search = "", searchFields = []) {
 
   for (const [k, v] of Object.entries(filters || {})) {
     if (v === undefined || v === null || v === "") continue;
+    const col = `\`${String(k).replace(/[^a-zA-Z0-9_]/g, "")}\``;
+    if (col === "``") continue;
 
     if (typeof v === "object" && !Array.isArray(v) && "op" in v) {
       if (v.op === "in" && Array.isArray(v.value) && v.value.length > 0) {
-        whereClauses.push(`\`${k}\` IN (${v.value.map(() => "?").join(",")})`);
+        whereClauses.push(`${col} IN (${v.value.map(() => "?").join(",")})`);
         params.push(...v.value);
-      } else if (
-        v.op === "nin" &&
-        Array.isArray(v.value) &&
-        v.value.length > 0
-      ) {
-        whereClauses.push(
-          `\`${k}\` NOT IN (${v.value.map(() => "?").join(",")})`,
-        );
+      } else if (v.op === "nin" && Array.isArray(v.value) && v.value.length > 0) {
+        whereClauses.push(`${col} NOT IN (${v.value.map(() => "?").join(",")})`);
         params.push(...v.value);
       } else if (v.op === "eq") {
-        whereClauses.push(`\`${k}\` = ?`);
+        whereClauses.push(`${col} = ?`);
         params.push(v.value);
       } else if (v.op === "ne") {
-        whereClauses.push(`(\`${k}\` != ? OR \`${k}\` IS NULL)`);
+        whereClauses.push(`(${col} != ? OR ${col} IS NULL)`);
         params.push(v.value);
       } else if (v.op === "gte") {
-        whereClauses.push(`\`${k}\` >= ?`);
+        whereClauses.push(`${col} >= ?`);
         params.push(v.value);
       } else if (v.op === "gt") {
-        whereClauses.push(`\`${k}\` > ?`);
+        whereClauses.push(`${col} > ?`);
         params.push(v.value);
       } else if (v.op === "lte") {
-        whereClauses.push(`\`${k}\` <= ?`);
+        whereClauses.push(`${col} <= ?`);
         params.push(v.value);
       } else if (v.op === "lt") {
-        whereClauses.push(`\`${k}\` < ?`);
+        whereClauses.push(`${col} < ?`);
         params.push(v.value);
       } else if (v.op === "contains") {
-        whereClauses.push(`\`${k}\` LIKE ?`);
+        whereClauses.push(`${col} LIKE ?`);
         params.push(`%${v.value ?? ""}%`);
       }
     } else {
-      whereClauses.push(`\`${k}\` = ?`);
+      whereClauses.push(`${col} = ?`);
       params.push(v);
     }
   }
 
   if (search && Array.isArray(searchFields) && searchFields.length > 0) {
-    const orParts = searchFields.map((field) => `\`${field}\` LIKE ?`);
-    whereClauses.push(`(${orParts.join(" OR ")})`);
-    for (let i = 0; i < searchFields.length; i++) {
-      params.push(`%${search}%`);
+    const orParts = searchFields
+      .map((f) => String(f).replace(/[^a-zA-Z0-9_]/g, ""))
+      .filter(Boolean)
+      .map((field) => `\`${field}\` LIKE ?`);
+    if (orParts.length > 0) {
+      whereClauses.push(`(${orParts.join(" OR ")})`);
+      for (let i = 0; i < orParts.length; i++) params.push(`%${search}%`);
     }
   }
 
-  const whereSql = whereClauses.length
-    ? `WHERE ${whereClauses.join(" AND ")}`
-    : "";
-  return { whereSql, params };
+  return {
+    whereSql: whereClauses.length ? `WHERE ${whereClauses.join(" AND ")}` : "",
+    params,
+  };
 }
 
 function serializeMysqlValue(val) {
@@ -159,16 +182,12 @@ function serializeMysqlValue(val) {
 }
 
 export async function runDirectQuery(payload = {}) {
-  const target = String(payload.target || env.dbTarget || "mongodb")
-    .toLowerCase()
-    .trim();
+  const target = normalizeTarget(payload.target || env.dbTarget);
   const resource = payload.resource;
   const action = String(payload.action || "list").trim();
   const filters = payload.filters || {};
   const search = String(payload.search || "").trim();
-  const searchFields = Array.isArray(payload.searchFields)
-    ? payload.searchFields
-    : [];
+  const searchFields = Array.isArray(payload.searchFields) ? payload.searchFields : [];
   const sortField =
     String(payload.sortField || "createdAt").replace(/[^a-zA-Z0-9_]/g, "") ||
     "createdAt";
@@ -179,20 +198,17 @@ export async function runDirectQuery(payload = {}) {
   const limit = Math.min(500, Math.max(1, Number(payload.limit || 25)));
   const skip = (page - 1) * limit;
 
-  // ── 1. Direct MongoDB Fallback ──
-  if (target === "mongodb" || target === "mongo") {
+  // ── 1. Direct MongoDB ──
+  if (target === "mongodb") {
     const Model = MODEL_MAP[resource];
     if (!Model) throw new Error(`Unknown model for resource: ${resource}`);
 
     const cleanFilter = buildMongoFilter(filters, search, searchFields);
 
     if (action === "get") {
-      let doc = null;
-      if (id && Object.keys(cleanFilter).length === 0) {
-        doc = await Model.findById(id).lean();
-      } else {
-        doc = await Model.findOne(cleanFilter).lean();
-      }
+      const doc = id
+        ? await Model.findOne(buildMongoIdFilter(id)).lean()
+        : await Model.findOne(cleanFilter).lean();
       return {
         engine: "direct-mongo",
         target: "mongodb",
@@ -228,6 +244,17 @@ export async function runDirectQuery(payload = {}) {
       };
     }
 
+    if (action === "distinct") {
+      const field = payload.field || sortField;
+      const values = await Model.distinct(field, cleanFilter);
+      return {
+        engine: "direct-mongo",
+        target: "mongodb",
+        data: values,
+        meta: { total: values.length, page: 1, limit: values.length },
+      };
+    }
+
     if (action === "create") {
       const created = await Model.create(payload.doc || {});
       return {
@@ -245,23 +272,14 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: inserted,
-        meta: {
-          total: inserted.length,
-          inserted: inserted.length,
-          page: 1,
-          limit,
-        },
+        meta: { total: inserted.length, inserted: inserted.length, page: 1, limit },
       };
     }
 
     if (action === "update") {
       const updated = id
-        ? await Model.findByIdAndUpdate(id, payload.doc || {}, {
-            new: true,
-          }).lean()
-        : await Model.findOneAndUpdate(cleanFilter, payload.doc || {}, {
-            new: true,
-          }).lean();
+        ? await Model.findOneAndUpdate(buildMongoIdFilter(id), payload.doc || {}, { new: true }).lean()
+        : await Model.findOneAndUpdate(cleanFilter, payload.doc || {}, { new: true }).lean();
       return {
         engine: "direct-mongo",
         target: "mongodb",
@@ -272,7 +290,7 @@ export async function runDirectQuery(payload = {}) {
 
     if (action === "delete") {
       const deleted = id
-        ? await Model.findByIdAndDelete(id).lean()
+        ? await Model.findOneAndDelete(buildMongoIdFilter(id)).lean()
         : await Model.findOneAndDelete(cleanFilter).lean();
       return {
         engine: "direct-mongo",
@@ -282,31 +300,20 @@ export async function runDirectQuery(payload = {}) {
       };
     }
 
-    if (action === "distinct") {
-      const field = payload.field || sortField;
-      const values = await Model.distinct(field, cleanFilter);
-      return {
-        engine: "direct-mongo",
-        target: "mongodb",
-        data: values,
-        meta: { total: values.length, page: 1, limit: values.length },
-      };
-    }
-
     throw new Error(`Unsupported direct MongoDB action: '${action}'`);
   }
 
-  // ── 2. Direct MySQL Fallback ──
+  // ── 2. Direct MySQL ──
   const pool = await getMysqlPool();
-  const table = String(resource).replace(/-/g, "");
+  const table = RESOURCE_TABLE_MAP[resource] || String(resource).replace(/-/g, "");
   const orderSql = `ORDER BY \`${sortField}\` ${sortDir === 1 ? "ASC" : "DESC"}`;
   const { whereSql, params } = buildMysqlWhere(filters, search, searchFields);
 
   if (action === "get") {
-    const [rows] = await pool.query(
-      `SELECT * FROM \`${table}\` ${whereSql} LIMIT 1`,
-      params,
-    );
+    const q = id
+      ? { sql: `SELECT * FROM \`${table}\` WHERE \`_id\` = ? LIMIT 1`, p: [id] }
+      : { sql: `SELECT * FROM \`${table}\` ${whereSql} LIMIT 1`, p: params };
+    const [rows] = await pool.query(q.sql, q.p);
     return {
       engine: "direct-mysql",
       target: "mysql",
@@ -343,6 +350,21 @@ export async function runDirectQuery(payload = {}) {
       target: "mysql",
       data: { count: total },
       meta: { total, page: 1, limit: 1 },
+    };
+  }
+
+  if (action === "distinct") {
+    const field = String(payload.field || sortField).replace(/[^a-zA-Z0-9_]/g, "");
+    const [rows] = await pool.query(
+      `SELECT DISTINCT \`${field}\` AS val FROM \`${table}\` ${whereSql}`,
+      params,
+    );
+    const values = rows.map((r) => r.val).filter((v) => v !== null && v !== undefined);
+    return {
+      engine: "direct-mysql",
+      target: "mysql",
+      data: values,
+      meta: { total: values.length, page: 1, limit: values.length },
     };
   }
 
@@ -419,26 +441,6 @@ export async function runDirectQuery(payload = {}) {
         meta: { total: 1, page: 1, limit: 1 },
       };
     }
-  }
-
-  if (action === "distinct") {
-    const field = String(payload.field || sortField).replace(
-      /[^a-zA-Z0-9_]/g,
-      "",
-    );
-    const [rows] = await pool.query(
-      `SELECT DISTINCT \`${field}\` AS val FROM \`${table}\` ${whereSql}`,
-      params,
-    );
-    const values = rows
-      .map((r) => r.val)
-      .filter((v) => v !== null && v !== undefined);
-    return {
-      engine: "direct-mysql",
-      target: "mysql",
-      data: values,
-      meta: { total: values.length, page: 1, limit: values.length },
-    };
   }
 
   throw new Error(`Unsupported direct MySQL action: '${action}'`);

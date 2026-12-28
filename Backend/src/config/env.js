@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 export const env = {
   port: Number(process.env.PORT || 5000),
   nodeEnv: process.env.NODE_ENV || "development",
@@ -5,15 +7,17 @@ export const env = {
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || "dev_access_secret",
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || "dev_refresh_secret",
 
-  // Centralized Mediator v6
+  // Centralized Universal Mediator Config
   useMediator:
-    String(process.env.USE_MEDIATOR || "true").toLowerCase() === "true",
-  mediatorUrl: String(process.env.MEDIATOR_URL || "http://localhost:4000").replace(
-    /\/$/,
-    "",
-  ),
+    String(process.env.USE_MEDIATOR || "true").toLowerCase().trim() === "true",
+  mediatorUrl: String(process.env.MEDIATOR_URL || "http://localhost:4000")
+    .trim()
+    .replace(/\/$/, ""),
   mediatorApiKey: String(process.env.MEDIATOR_API_KEY || "").trim(),
   mediatorTimeoutMs: Number(process.env.MEDIATOR_TIMEOUT_MS || 8000),
+  mediatorRetryCooldownMs: Number(
+    process.env.MEDIATOR_RETRY_COOLDOWN_MS || 30000,
+  ),
 
   // Dynamic DB Switch (mongodb | mysql)
   dbTarget: String(process.env.DB_TARGET || "mongodb").toLowerCase().trim(),
