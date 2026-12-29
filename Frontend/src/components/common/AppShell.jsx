@@ -446,7 +446,7 @@ export function AppShell({ theme, onToggleTheme }) {
                     {user?.username || "User"}
                   </div>
                   <div className="text-[10px] text-[#2d6a4f] dark:text-[#52b788] capitalize truncate">
-                    {roleLabel} • Online
+                    Online
                   </div>
                 </div>
               )}

@@ -1,7 +1,10 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
-import { normalizeTarget, RESOURCE_TABLE_MAP } from "../config/mediator.config.js";
+import {
+  normalizeTarget,
+  RESOURCE_TABLE_MAP,
+} from "../config/mediator.config.js";
 
 // MongoDB models
 import { User } from "../models/User.js";
@@ -60,6 +63,24 @@ function generateHexId() {
   return crypto.randomBytes(12).toString("hex");
 }
 
+function escapeRegex(str = "") {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function toStartOfDay(val) {
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return val;
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function toEndOfDay(val) {
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return val;
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
 function buildMongoIdFilter(id) {
   if (
     typeof id === "string" &&
@@ -87,20 +108,31 @@ function buildMongoFilter(filters = {}, search = "", searchFields = []) {
       else if (v.op === "nin") clean[k] = { $nin: v.value };
       else if (v.op === "eq") clean[k] = v.value;
       else if (v.op === "ne") clean[k] = { $ne: v.value };
-      else if (v.op === "gte") clean[k] = { $gte: v.value };
+      else if (v.op === "gte") clean[k] = { $gte: toStartOfDay(v.value) };
       else if (v.op === "gt") clean[k] = { $gt: v.value };
-      else if (v.op === "lte") clean[k] = { $lte: v.value };
+      else if (v.op === "lte") clean[k] = { $lte: toEndOfDay(v.value) };
       else if (v.op === "lt") clean[k] = { $lt: v.value };
-      else if (v.op === "contains") {
-        clean[k] = { $regex: String(v.value || ""), $options: "i" };
-      } else clean[k] = v.value;
+      else if (
+        v.op === "between" &&
+        Array.isArray(v.value) &&
+        v.value.length === 2
+      ) {
+        clean[k] = {
+          $gte: toStartOfDay(v.value[0]),
+          $lte: toEndOfDay(v.value[1]),
+        };
+      } else if (v.op === "contains") {
+        clean[k] = { $regex: escapeRegex(v.value || ""), $options: "i" };
+      } else {
+        clean[k] = v.value;
+      }
     } else {
       clean[k] = v;
     }
   }
 
   if (search && Array.isArray(searchFields) && searchFields.length > 0) {
-    const regex = { $regex: search, $options: "i" };
+    const regex = { $regex: escapeRegex(search), $options: "i" };
     const orList = searchFields.map((field) => ({ [field]: regex }));
     if (clean.$or) {
       clean.$and = [{ $or: clean.$or }, { $or: orList }];
@@ -126,8 +158,14 @@ function buildMysqlWhere(filters = {}, search = "", searchFields = []) {
       if (v.op === "in" && Array.isArray(v.value) && v.value.length > 0) {
         whereClauses.push(`${col} IN (${v.value.map(() => "?").join(",")})`);
         params.push(...v.value);
-      } else if (v.op === "nin" && Array.isArray(v.value) && v.value.length > 0) {
-        whereClauses.push(`${col} NOT IN (${v.value.map(() => "?").join(",")})`);
+      } else if (
+        v.op === "nin" &&
+        Array.isArray(v.value) &&
+        v.value.length > 0
+      ) {
+        whereClauses.push(
+          `${col} NOT IN (${v.value.map(() => "?").join(",")})`,
+        );
         params.push(...v.value);
       } else if (v.op === "eq") {
         whereClauses.push(`${col} = ?`);
@@ -137,16 +175,23 @@ function buildMysqlWhere(filters = {}, search = "", searchFields = []) {
         params.push(v.value);
       } else if (v.op === "gte") {
         whereClauses.push(`${col} >= ?`);
-        params.push(v.value);
+        params.push(toStartOfDay(v.value));
       } else if (v.op === "gt") {
         whereClauses.push(`${col} > ?`);
         params.push(v.value);
       } else if (v.op === "lte") {
         whereClauses.push(`${col} <= ?`);
-        params.push(v.value);
+        params.push(toEndOfDay(v.value));
       } else if (v.op === "lt") {
         whereClauses.push(`${col} < ?`);
         params.push(v.value);
+      } else if (
+        v.op === "between" &&
+        Array.isArray(v.value) &&
+        v.value.length === 2
+      ) {
+        whereClauses.push(`${col} BETWEEN ? AND ?`);
+        params.push(toStartOfDay(v.value[0]), toEndOfDay(v.value[1]));
       } else if (v.op === "contains") {
         whereClauses.push(`${col} LIKE ?`);
         params.push(`%${v.value ?? ""}%`);
@@ -187,7 +232,9 @@ export async function runDirectQuery(payload = {}) {
   const action = String(payload.action || "list").trim();
   const filters = payload.filters || {};
   const search = String(payload.search || "").trim();
-  const searchFields = Array.isArray(payload.searchFields) ? payload.searchFields : [];
+  const searchFields = Array.isArray(payload.searchFields)
+    ? payload.searchFields
+    : [];
   const sortField =
     String(payload.sortField || "createdAt").replace(/[^a-zA-Z0-9_]/g, "") ||
     "createdAt";
@@ -213,7 +260,7 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: doc || null,
-        meta: { total: doc ? 1 : 0, page: 1, limit: 1 },
+        meta: { total: doc ? 1 : 0, page: 1, limit: 1, totalPages: 1 },
       };
     }
 
@@ -230,7 +277,12 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: docs,
-        meta: { total, page, limit },
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+        },
       };
     }
 
@@ -240,7 +292,7 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: { count: total },
-        meta: { total, page: 1, limit: 1 },
+        meta: { total, page: 1, limit: 1, totalPages: 1 },
       };
     }
 
@@ -251,7 +303,12 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: values,
-        meta: { total: values.length, page: 1, limit: values.length },
+        meta: {
+          total: values.length,
+          page: 1,
+          limit: values.length,
+          totalPages: 1,
+        },
       };
     }
 
@@ -261,7 +318,7 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: created.toObject(),
-        meta: { total: 1, page: 1, limit: 1 },
+        meta: { total: 1, page: 1, limit: 1, totalPages: 1 },
       };
     }
 
@@ -272,19 +329,31 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: inserted,
-        meta: { total: inserted.length, inserted: inserted.length, page: 1, limit },
+        meta: {
+          total: inserted.length,
+          inserted: inserted.length,
+          page: 1,
+          limit,
+          totalPages: 1,
+        },
       };
     }
 
     if (action === "update") {
       const updated = id
-        ? await Model.findOneAndUpdate(buildMongoIdFilter(id), payload.doc || {}, { new: true }).lean()
-        : await Model.findOneAndUpdate(cleanFilter, payload.doc || {}, { new: true }).lean();
+        ? await Model.findOneAndUpdate(
+            buildMongoIdFilter(id),
+            payload.doc || {},
+            { new: true },
+          ).lean()
+        : await Model.findOneAndUpdate(cleanFilter, payload.doc || {}, {
+            new: true,
+          }).lean();
       return {
         engine: "direct-mongo",
         target: "mongodb",
         data: updated || null,
-        meta: { total: updated ? 1 : 0, page: 1, limit: 1 },
+        meta: { total: updated ? 1 : 0, page: 1, limit: 1, totalPages: 1 },
       };
     }
 
@@ -296,7 +365,7 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mongo",
         target: "mongodb",
         data: deleted || null,
-        meta: { total: deleted ? 1 : 0, page: 1, limit: 1 },
+        meta: { total: deleted ? 1 : 0, page: 1, limit: 1, totalPages: 1 },
       };
     }
 
@@ -305,7 +374,8 @@ export async function runDirectQuery(payload = {}) {
 
   // ── 2. Direct MySQL ──
   const pool = await getMysqlPool();
-  const table = RESOURCE_TABLE_MAP[resource] || String(resource).replace(/-/g, "");
+  const table =
+    RESOURCE_TABLE_MAP[resource] || String(resource).replace(/-/g, "");
   const orderSql = `ORDER BY \`${sortField}\` ${sortDir === 1 ? "ASC" : "DESC"}`;
   const { whereSql, params } = buildMysqlWhere(filters, search, searchFields);
 
@@ -318,7 +388,7 @@ export async function runDirectQuery(payload = {}) {
       engine: "direct-mysql",
       target: "mysql",
       data: rows[0] || null,
-      meta: { total: rows.length, page: 1, limit: 1 },
+      meta: { total: rows.length, page: 1, limit: 1, totalPages: 1 },
     };
   }
 
@@ -331,11 +401,17 @@ export async function runDirectQuery(payload = {}) {
       `SELECT COUNT(*) AS cnt FROM \`${table}\` ${whereSql}`,
       params,
     );
+    const total = Number(countRow?.cnt || rows.length);
     return {
       engine: "direct-mysql",
       target: "mysql",
       data: rows,
-      meta: { total: Number(countRow?.cnt || rows.length), page, limit },
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
     };
   }
 
@@ -349,22 +425,32 @@ export async function runDirectQuery(payload = {}) {
       engine: "direct-mysql",
       target: "mysql",
       data: { count: total },
-      meta: { total, page: 1, limit: 1 },
+      meta: { total, page: 1, limit: 1, totalPages: 1 },
     };
   }
 
   if (action === "distinct") {
-    const field = String(payload.field || sortField).replace(/[^a-zA-Z0-9_]/g, "");
+    const field = String(payload.field || sortField).replace(
+      /[^a-zA-Z0-9_]/g,
+      "",
+    );
     const [rows] = await pool.query(
       `SELECT DISTINCT \`${field}\` AS val FROM \`${table}\` ${whereSql}`,
       params,
     );
-    const values = rows.map((r) => r.val).filter((v) => v !== null && v !== undefined);
+    const values = rows
+      .map((r) => r.val)
+      .filter((v) => v !== null && v !== undefined);
     return {
       engine: "direct-mysql",
       target: "mysql",
       data: values,
-      meta: { total: values.length, page: 1, limit: values.length },
+      meta: {
+        total: values.length,
+        page: 1,
+        limit: values.length,
+        totalPages: 1,
+      },
     };
   }
 
@@ -381,7 +467,7 @@ export async function runDirectQuery(payload = {}) {
       engine: "direct-mysql",
       target: "mysql",
       data: doc,
-      meta: { total: 1, page: 1, limit: 1 },
+      meta: { total: 1, page: 1, limit: 1, totalPages: 1 },
     };
   }
 
@@ -401,7 +487,13 @@ export async function runDirectQuery(payload = {}) {
       engine: "direct-mysql",
       target: "mysql",
       data: docs,
-      meta: { total: docs.length, inserted: docs.length, page: 1, limit },
+      meta: {
+        total: docs.length,
+        inserted: docs.length,
+        page: 1,
+        limit,
+        totalPages: 1,
+      },
     };
   }
 
@@ -418,7 +510,7 @@ export async function runDirectQuery(payload = {}) {
       engine: "direct-mysql",
       target: "mysql",
       data: { _id: id, ...doc },
-      meta: { total: 1, page: 1, limit: 1 },
+      meta: { total: 1, page: 1, limit: 1, totalPages: 1 },
     };
   }
 
@@ -429,7 +521,7 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mysql",
         target: "mysql",
         data: { deleted: true, _id: id },
-        meta: { total: 1, page: 1, limit: 1 },
+        meta: { total: 1, page: 1, limit: 1, totalPages: 1 },
       };
     }
     if (whereSql) {
@@ -438,7 +530,7 @@ export async function runDirectQuery(payload = {}) {
         engine: "direct-mysql",
         target: "mysql",
         data: { deleted: true },
-        meta: { total: 1, page: 1, limit: 1 },
+        meta: { total: 1, page: 1, limit: 1, totalPages: 1 },
       };
     }
   }

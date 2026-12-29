@@ -13,6 +13,7 @@ import {
   createExpenseHead,
   updateExpenseHead,
   deleteExpenseHead,
+  listExpenseHeadDropdown,
 } from "../controllers/expenseHeadController.js";
 
 const router = Router();
@@ -20,6 +21,11 @@ router.get(
   "/",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),
   asyncHandler(listExpenseHeads),
+);
+router.get(
+  "/dropdown",
+  authorizePermission(PERMISSIONS.MASTERS_MANAGE),
+  asyncHandler(listExpenseHeadDropdown),
 );
 router.get(
   "/:id",

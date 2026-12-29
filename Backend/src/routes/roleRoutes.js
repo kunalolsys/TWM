@@ -16,11 +16,13 @@ import {
   deleteRole,
   getUserEffectivePermissions,
   updateUserOverrides,
+  listRoleDropdown,
 } from "../controllers/roleController.js";
 
 const router = Router();
 
 router.get("/modules", asyncHandler(getModulesCatalog));
+router.get("/dropdown", asyncHandler(listRoleDropdown));
 router.get("/", authorizePermission("roles", "read"), asyncHandler(listRoles));
 router.get("/:id", authorizePermission("roles", "read"), asyncHandler(getRole));
 router.post("/", authorizePermission("roles", "create"), validateBody(createRoleSchema), asyncHandler(createRole));

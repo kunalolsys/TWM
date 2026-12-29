@@ -19,7 +19,6 @@ import { ExpenseHeadsPage } from "./pages/masters/ExpenseHeadsPage";
 import { UsersPage } from "./pages/users/UsersPage";
 import { RolesPage } from "./pages/roles/RolesPage";
 import { ReportPage } from "./pages/reports/ReportPage";
-import { MediatorConsolePage } from "./pages/system/MediatorConsolePage";
 import { NotFoundPage } from "./pages/system/NotFoundPage";
 import { UnauthorizedPage } from "./pages/system/UnauthorizedPage";
 import {

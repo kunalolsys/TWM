@@ -17,5 +17,6 @@ const locationSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+locationSchema.index({ isActive: 1, sortOrder: 1 });
 locationSchema.index({ code: 1, gstin: 1 });
 export const Location = mongoose.model("Location", locationSchema);

@@ -28,6 +28,8 @@ const alterationOrderSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+alterationOrderSchema.index({ createdAt: -1 });
+alterationOrderSchema.index({ "items.barcode": 1 });
 alterationOrderSchema.index({ locationId: 1, stage: 1, createdAt: -1 });
 alterationOrderSchema.index({ invoiceNo: 1, "customer.phone": 1 });
 export const AlterationOrder = mongoose.model(

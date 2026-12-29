@@ -24,8 +24,14 @@ function sanitizeFilters(rawFilters = {}, fromDate = null, toDate = null) {
     clean[key] = val;
   }
 
-  if (fromDate) clean.createdAt = { op: "gte", value: fromDate };
-  if (toDate) clean.createdAt = { op: "lte", value: toDate };
+  // Dono fromDate aur toDate ko ek saath preserve karein
+  if (fromDate && toDate) {
+    clean.createdAt = { op: "between", value: [fromDate, toDate] };
+  } else if (fromDate) {
+    clean.createdAt = { op: "gte", value: fromDate };
+  } else if (toDate) {
+    clean.createdAt = { op: "lte", value: toDate };
+  }
 
   return clean;
 }
@@ -59,7 +65,10 @@ export class MediatorClient {
     dbConfig = {},
     timeoutMs = 8000,
   } = {}) {
-    this.baseUrl = String(baseUrl || "http://localhost:4000").replace(/\/$/, "");
+    this.baseUrl = String(baseUrl || "http://localhost:4000").replace(
+      /\/$/,
+      "",
+    );
     this.apiKey = String(apiKey || "").trim();
     this.target = normalizeTarget(target);
     this.dbConfig = dbConfig;
@@ -121,7 +130,11 @@ export class MediatorClient {
     return this.call("/sync-schema", { target, dbConfig, schemas });
   }
 
-  syncMongooseModels(models = [], target = this.target, dbConfig = this.dbConfig) {
+  syncMongooseModels(
+    models = [],
+    target = this.target,
+    dbConfig = this.dbConfig,
+  ) {
     const schemas = {};
     for (const Model of models) {
       const colName = Model?.collection?.name;
@@ -132,7 +145,9 @@ export class MediatorClient {
       for (const [fieldName, schemaType] of Object.entries(paths)) {
         if (fieldName === "__v" || fieldName.includes("$*")) continue;
         const safeName =
-          fieldName === "_id" ? "_id" : fieldName.replace(/[^a-zA-Z0-9_]/g, "_");
+          fieldName === "_id"
+            ? "_id"
+            : fieldName.replace(/[^a-zA-Z0-9_]/g, "_");
         if (!safeName || fields[safeName]) continue;
 
         if (safeName === "_id") {
@@ -183,7 +198,11 @@ export class MediatorClient {
     for (const doc of records) {
       const filters = {};
       for (const field of uniqueFields) {
-        if (doc[field] !== undefined && doc[field] !== null && doc[field] !== "") {
+        if (
+          doc[field] !== undefined &&
+          doc[field] !== null &&
+          doc[field] !== ""
+        ) {
           filters[field] = doc[field];
         }
       }
@@ -258,6 +277,13 @@ export async function runQueryWithEnvMediator(
   }
 
   const filters = sanitizeFilters(rawFilters, payload.fromDate, payload.toDate);
+  const search = String(payload.search || "").trim();
+  const searchFields = Array.isArray(payload.searchFields)
+    ? payload.searchFields
+    : [];
+  const sortField = payload.sortField || "createdAt";
+  const sortDir =
+    String(payload.sortDir || "desc").toLowerCase() === "asc" ? "asc" : "desc";
   const page = Math.max(1, Number(payload.page || 1));
   const limit = Math.min(500, Math.max(1, Number(payload.limit || 25)));
 
@@ -267,7 +293,11 @@ export async function runQueryWithEnvMediator(
       ...payload,
       target,
       action,
+      search,
+      searchFields,
       filters,
+      sortField,
+      sortDir,
       page,
       limit,
     });
@@ -278,14 +308,13 @@ export async function runQueryWithEnvMediator(
       target,
       dbConfig: payload.dbConfig || buildDbConfig(target),
       id: payload.id ?? null,
-      search: String(payload.search || "").trim(),
-      searchFields: Array.isArray(payload.searchFields) ? payload.searchFields : [],
+      search,
+      searchFields,
       filters,
       doc: payload.doc ?? null,
       docs: Array.isArray(payload.docs) ? payload.docs : [],
-      sortField: payload.sortField || "createdAt",
-      sortDir:
-        String(payload.sortDir || "desc").toLowerCase() === "asc" ? "asc" : "desc",
+      sortField,
+      sortDir,
       page,
       limit,
     });
@@ -308,6 +337,7 @@ export async function runQueryWithEnvMediator(
         total,
         page,
         limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
         ...(action === "insertMany"
           ? { inserted: executed.data?.insertedCount ?? total }
           : {}),
@@ -329,7 +359,11 @@ export async function runQueryWithEnvMediator(
         ...payload,
         target,
         action,
+        search,
+        searchFields,
         filters,
+        sortField,
+        sortDir,
         page,
         limit,
       });

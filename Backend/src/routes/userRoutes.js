@@ -14,12 +14,14 @@ import {
   updateUser,
   deleteUser,
   getUserAvatar,
+  listUserDropdown,
 } from "../controllers/userController.js";
 
 const router = Router();
 
 router.get("/avatar/:filename", asyncHandler(getUserAvatar));
 router.get("/", authorizePermission("users", "read"), asyncHandler(listUsers));
+router.get("/dropdown",asyncHandler(listUserDropdown));
 router.get("/:id", authorizePermission("users", "read"), asyncHandler(getUser));
 router.post(
   "/",

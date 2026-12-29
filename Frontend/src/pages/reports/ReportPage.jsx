@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
 import { useQueryResource } from "../../hooks/useQueryResource";
 import { DataTable } from "../../components/table/DataTable";
-import { FormDatePicker, FormInput } from "../../components/form/FormKit";
+import { FormDatePicker } from "../../components/form/FormKit";
 import { Drawer } from "../../components/ui/Drawer";
 import { ImportExportModal } from "../../components/ui/ImportExportModal";
 import { downloadRowsAsCsv, statusMeta } from "../../utils/formatters";
@@ -79,7 +79,6 @@ function RecordDetailsView({ row }) {
 
   return (
     <div className="space-y-4">
-      {/* Main Fields */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {entries.map(([key, val]) => (
           <div
@@ -102,7 +101,6 @@ function RecordDetailsView({ row }) {
         ))}
       </div>
 
-      {/* Customer Details */}
       {customer && Object.values(customer).some(Boolean) && (
         <div className="rounded-xl border border-[var(--border-hairline)] p-3.5 space-y-2">
           <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -123,7 +121,6 @@ function RecordDetailsView({ row }) {
         </div>
       )}
 
-      {/* Items Table */}
       {items.length > 0 && (
         <div className="rounded-xl border border-[var(--border-hairline)] overflow-hidden">
           <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)] text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -160,7 +157,6 @@ function RecordDetailsView({ row }) {
         </div>
       )}
 
-      {/* Timeline / Dates */}
       {dates.length > 0 && (
         <div className="rounded-xl border border-[var(--border-hairline)] p-3.5 space-y-2">
           <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -232,7 +228,6 @@ export function ReportPage({ type, title, columns, defaultStage }) {
   );
 
   const loadPrefs = useCallback(async () => {
-    // 1. Instant local restore so refresh never flickers
     try {
       const localRaw = localStorage.getItem(storageKey);
       if (localRaw) {
@@ -245,7 +240,6 @@ export function ReportPage({ type, title, columns, defaultStage }) {
       }
     } catch {}
 
-    // 2. Sync with backend /table-prefs/:type
     try {
       const pref = await apiClient.get(`/table-prefs/${type}`, {
         skipGlobalLoader: true,
@@ -279,7 +273,6 @@ export function ReportPage({ type, title, columns, defaultStage }) {
     setPinned(nextPinned);
     setColumnVisibility(nextVisibility);
 
-    // Save full state locally
     try {
       localStorage.setItem(
         storageKey,
@@ -291,7 +284,6 @@ export function ReportPage({ type, title, columns, defaultStage }) {
       );
     } catch {}
 
-    // Backend schema expects hiddenColumns array
     const hiddenColumns = Object.entries(nextVisibility || {})
       .filter(([, visible]) => visible === false)
       .map(([colId]) => colId);
@@ -324,6 +316,11 @@ export function ReportPage({ type, title, columns, defaultStage }) {
     setSortDir(dir);
     setPage(1);
   };
+
+  const handleSearchChange = useCallback((val) => {
+    setSearch(val);
+    setPage(1);
+  }, []);
 
   const handleExportCsv = async () => {
     try {
@@ -418,16 +415,6 @@ export function ReportPage({ type, title, columns, defaultStage }) {
             placeholder="To date"
             className="w-40"
           />
-          <FormInput
-            icon={Search}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search order, phone..."
-            className="w-56"
-          />
         </div>
       </div>
 
@@ -474,6 +461,9 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         onRefresh={refresh}
         onOpenImportExport={() => setIoOpen(true)}
         onRowClick={setSelectedRow}
+        search={search}
+        onSearchChange={handleSearchChange}
+        searchPlaceholder="Search order, phone, barcode..."
         columnOrder={columnOrder}
         onColumnOrderChange={(o) => savePrefs(o, pinned, columnVisibility)}
         columnVisibility={columnVisibility}
@@ -486,6 +476,7 @@ export function ReportPage({ type, title, columns, defaultStage }) {
         page={meta.page || page}
         limit={limit}
         total={meta.total || 0}
+        totalPages={meta.totalPages}
         onPageChange={setPage}
         onLimitChange={(sz) => {
           setLimit(sz);

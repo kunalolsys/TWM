@@ -37,6 +37,8 @@ const manualBillSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+manualBillSchema.index({ createdAt: -1 });
+manualBillSchema.index({ "items.barcode": 1 });
 manualBillSchema.index({ locationId: 1, createdAt: -1 });
 manualBillSchema.index({ "customer.phone": 1, ginesysInvoiceNo: 1 });
 manualBillSchema.index({ status: 1, issueByHO: 1 });

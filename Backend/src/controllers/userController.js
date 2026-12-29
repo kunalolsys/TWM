@@ -3,8 +3,11 @@ import path from "path";
 import { runQueryWithEnvMediator } from "../services/mediatorClient.js";
 import { sendFileResponse, deleteFileIfExists } from "../utils/fileDownload.js";
 import { invalidatePermissionCache } from "../utils/permissionResolver.js";
+import { parseListQuery, sendListResponse } from "../utils/listQuery.js";
 
 const AVATAR_DIR = path.resolve("uploads/avatars");
+const SEARCH_FIELDS = ["username", "email", "employeeCode", "mobile"];
+const SORT_FIELDS = ["createdAt", "updatedAt", "username", "email", "status"];
 
 function normalizeUserPayload(body = {}) {
   const data = { ...body };
@@ -28,8 +31,9 @@ function normalizeUserPayload(body = {}) {
     data.headUserId = null;
   }
 
-  if (typeof data.email === "string")
+  if (typeof data.email === "string") {
     data.email = data.email.trim().toLowerCase();
+  }
   if (typeof data.username === "string") data.username = data.username.trim();
 
   delete data.passwordHash;
@@ -50,15 +54,7 @@ function isDuplicateError(err) {
   return err?.code === 11000 || err?.code === "ER_DUP_ENTRY";
 }
 
-export const getUserAvatar = (req, res) => {
-  sendFileResponse(res, {
-    dir: AVATAR_DIR,
-    filename: req.params.filename,
-    download: req.query.download === "true",
-  });
-};
-
-export const listUsers = async (_req, res) => {
+async function fetchRolesMeta() {
   const superAdminRoleIds = new Set();
   const roleMap = new Map();
 
@@ -84,8 +80,33 @@ export const listUsers = async (_req, res) => {
     // ignore if roles fetch fails
   }
 
+  return { superAdminRoleIds, roleMap };
+}
+
+export const getUserAvatar = (req, res) => {
+  sendFileResponse(res, {
+    dir: AVATAR_DIR,
+    filename: req.params.filename,
+    download: req.query.download === "true",
+  });
+};
+
+export const listUsers = async (req, res) => {
+  const q = parseListQuery(req.query, {
+    defaultSortField: "createdAt",
+    defaultSortDir: "desc",
+    defaultLimit: 50,
+    allowedSortFields: SORT_FIELDS,
+    searchFields: SEARCH_FIELDS,
+  });
+
+  const { superAdminRoleIds, roleMap } = await fetchRolesMeta();
+
   const filters = { isDeleted: { op: "ne", value: true } };
-  if (superAdminRoleIds.size === 1) {
+  if (req.query.status) filters.status = String(req.query.status).trim();
+  if (req.query.role) {
+    filters.role = String(req.query.role).trim();
+  } else if (superAdminRoleIds.size === 1) {
     filters.role = { op: "ne", value: [...superAdminRoleIds][0] };
   } else if (superAdminRoleIds.size > 1) {
     filters.role = { op: "nin", value: [...superAdminRoleIds] };
@@ -95,7 +116,7 @@ export const listUsers = async (_req, res) => {
     resource: "users",
     action: "list",
     filters,
-    limit: 200,
+    ...q,
   });
 
   const data = (Array.isArray(r?.data) ? r.data : [])
@@ -134,16 +155,44 @@ export const listUsers = async (_req, res) => {
               name: roleDoc.name || "",
               label: roleDoc.label || roleDoc.name || "",
             }
-          : {
-              _id: roleId,
-              name: "",
-              label: "",
-            },
+          : { _id: roleId, name: "", label: "" },
         roleName: roleDoc?.label || roleDoc?.name || "",
       };
     });
 
-  res.json({ ok: true, data, engine: r.engine, target: r.target });
+  return sendListResponse(res, r, q.page, q.limit, data);
+};
+
+export const listUserDropdown = async (req, res) => {
+  const filters = {
+    isDeleted: { op: "ne", value: true },
+    status: "Active",
+  };
+  if (req.query.role) filters.role = String(req.query.role).trim();
+
+  const r = await runQueryWithEnvMediator({
+    resource: "users",
+    action: "list",
+    filters,
+    sortField: "username",
+    sortDir: "asc",
+    page: 1,
+    limit: 500,
+  });
+
+  const data = (Array.isArray(r?.data) ? r.data : []).map((u) => ({
+    _id: u._id || u.id,
+    username: u.username,
+    email: u.email,
+    employeeCode: u.employeeCode || "",
+  }));
+
+  return res.json({
+    ok: true,
+    data,
+    engine: r.engine,
+    target: r.target,
+  });
 };
 
 export const getUser = async (req, res) => {
@@ -157,7 +206,7 @@ export const getUser = async (req, res) => {
     return res.status(404).json({ ok: false, message: "User not found" });
   }
 
-  res.json({
+  return res.json({
     ok: true,
     data: stripSensitive(r.data),
     engine: r.engine,
@@ -180,7 +229,7 @@ export const createUser = async (req, res) => {
       doc,
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       ok: true,
       data: {
         id: r.data._id,
@@ -222,8 +271,9 @@ export const updateUser = async (req, res) => {
     });
 
     if (!existing?.data) {
-      if (req.savedAvatarUrl)
+      if (req.savedAvatarUrl) {
         deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
+      }
       return res.status(404).json({ ok: false, message: "User not found" });
     }
 
@@ -242,7 +292,7 @@ export const updateUser = async (req, res) => {
       deleteFileIfExists(AVATAR_DIR, existing.data.avatarUrl);
     }
 
-    res.json({
+    return res.json({
       ok: true,
       data: stripSensitive(r.data),
       engine: r.engine,
@@ -291,7 +341,7 @@ export const deleteUser = async (req, res) => {
 
   invalidatePermissionCache(req.params.id);
 
-  res.json({
+  return res.json({
     ok: true,
     message: "User soft deleted successfully",
     deletedAt: new Date(),

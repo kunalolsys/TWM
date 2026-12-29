@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -205,13 +205,14 @@ export function DataTable({
   page = 1,
   limit = 10,
   total = 0,
+  totalPages: totalPagesProp,
   onPageChange,
   onLimitChange,
 }) {
+  const uid = useId();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [colFilter, setColFilter] = useState("");
   const [localSearch, setLocalSearch] = useState(search);
-  const [debouncedLocalSearch, setDebouncedLocalSearch] = useState(search);
   const [localPins, setLocalPins] = useState({});
   const [colWidths, setColWidths] = useState({});
   const [jumpPage, setJumpPage] = useState("");
@@ -222,22 +223,22 @@ export function DataTable({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
 
-  // Sync external search prop if it changes outside
+  // External search prop change hone par local input sync karein
   useEffect(() => {
     setLocalSearch(search);
-    setDebouncedLocalSearch(search);
   }, [search]);
 
-  // Debounce search input
+  // Debounced backend search trigger (zero frontend filtering)
   useEffect(() => {
+    if (!onSearchChange) return;
+    if (localSearch === search) return;
+
     const timer = setTimeout(() => {
-      setDebouncedLocalSearch(localSearch);
-      if (onSearchChange && localSearch !== search) {
-        onSearchChange(localSearch);
-      }
+      onSearchChange(localSearch.trim());
     }, searchDebounceMs);
+
     return () => clearTimeout(timer);
-  }, [localSearch, searchDebounceMs, onSearchChange, search]);
+  }, [localSearch, search, searchDebounceMs, onSearchChange]);
 
   // Close settings dropdown on outside click
   useEffect(() => {
@@ -256,7 +257,6 @@ export function DataTable({
     else delete headerRefs.current[id];
   };
 
-  // Merge external meta.pinned / pinnedColumns with local state
   const getPinSide = (col) => {
     const id = col.accessorKey || col.id;
     if (Object.prototype.hasOwnProperty.call(localPins, id)) {
@@ -276,7 +276,6 @@ export function DataTable({
     onTogglePin?.(colId, side);
   };
 
-  // Include Actions column when onRowClick is provided
   const allColumns = useMemo(() => {
     if (!onRowClick) return columns;
     const inspectCol = {
@@ -312,21 +311,15 @@ export function DataTable({
     return [...left, ...middle, ...right];
   }, [allColumns, columnOrder, localPins, pinnedColumns]);
 
-  // Fallback client-side filter when onSearchChange is not supplied by parent
-  const safeData = useMemo(() => {
-    const arr = Array.isArray(data) ? data : [];
-    if (onSearchChange || !debouncedLocalSearch.trim()) return arr;
-    const q = debouncedLocalSearch.trim().toLowerCase();
-    return arr.filter((row) =>
-      JSON.stringify(row || {})
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [data, onSearchChange, debouncedLocalSearch]);
+  // Pure backend data — zero client-side filtering
+  const safeData = useMemo(() => (Array.isArray(data) ? data : []), [data]);
 
   const table = useReactTable({
     data: safeData,
     columns: orderedColumns,
+    manualPagination: true,
+    manualSorting: true,
+    manualFiltering: true,
     state: { columnVisibility },
     onColumnVisibilityChange: (updater) => {
       const next =
@@ -358,7 +351,6 @@ export function DataTable({
     onColumnVisibilityChange?.(next);
   };
 
-  // Measure rendered header widths so multi-pinned columns stack cleanly without overlap
   useEffect(() => {
     const measure = () => {
       const next = {};
@@ -391,7 +383,6 @@ export function DataTable({
     pinnedColumns,
   ]);
 
-  // Compute exact sticky offset and edge flag for each visible column
   const pinLayout = useMemo(() => {
     const leftCols = visibleColumns.filter(
       (c) => getPinSide(c.columnDef) === "left",
@@ -434,7 +425,7 @@ export function DataTable({
   const colSpanCount = orderedColumns.length || 1;
   const totalPages = Math.max(
     1,
-    Math.ceil((total || safeData.length) / (limit || 10)),
+    totalPagesProp || Math.ceil((total || 0) / (limit || 10)),
   );
 
   const paginationItems = useMemo(() => {
@@ -466,33 +457,34 @@ export function DataTable({
     <div className="apex-card overflow-hidden flex flex-col">
       {/* Toolbar: Left Debounced Search | Right Actions + Column Settings */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 border-b border-[var(--border-hairline)] shrink-0">
-        {/* Left: Debounced Search */}
-        <div className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
-          <input
-            type="text"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder={searchPlaceholder}
-            className="w-full pl-9 pr-8 py-1.5 rounded-xl text-xs bg-[var(--bg-subtle)]/70 border border-[var(--border-hairline)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[#1b4332] dark:focus:border-[#52b788] transition"
-          />
-          {localSearch && (
-            <button
-              type="button"
-              onClick={() => {
-                setLocalSearch("");
-                setDebouncedLocalSearch("");
-                onSearchChange?.("");
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
-              title="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        {onSearchChange ? (
+          <div className="relative w-full sm:w-72">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
+            <input
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="w-full pl-9 pr-8 py-1.5 rounded-xl text-xs bg-[var(--bg-subtle)]/70 border border-[var(--border-hairline)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[#1b4332] dark:focus:border-[#52b788] transition"
+            />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalSearch("");
+                  onSearchChange("");
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div />
+        )}
 
-        {/* Right: Refresh, Import/Export, Column Settings Icon */}
         <div className="flex items-center gap-2 ml-auto">
           {onRefresh && (
             <button
@@ -517,7 +509,6 @@ export function DataTable({
             </button>
           )}
 
-          {/* Column Settings Dropdown */}
           <div className="relative" ref={pickerRef}>
             <button
               type="button"
@@ -551,7 +542,6 @@ export function DataTable({
                     </span>
                   </div>
 
-                  {/* Quick filter inside column picker */}
                   <div className="relative">
                     <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
                     <input
@@ -563,7 +553,6 @@ export function DataTable({
                     />
                   </div>
 
-                  {/* Show / Hide All */}
                   <div className="flex items-center gap-1.5 px-0.5">
                     <button
                       type="button"
@@ -620,7 +609,7 @@ export function DataTable({
         </div>
       </div>
 
-      {/* Fixed-height Body Container (10 rows visible, internal scroll if limit > 10) */}
+      {/* Table Body */}
       <div className="overflow-x-auto overflow-y-auto h-[480px]">
         <DndContext
           sensors={sensors}
@@ -721,10 +710,9 @@ export function DataTable({
         </DndContext>
       </div>
 
-      {/* Enhanced Pagination Footer */}
+      {/* Pagination Footer */}
       {onPageChange && (
         <div className="px-4 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-sidebar)]/90 backdrop-blur-sm flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums shrink-0">
-          {/* Left: Record range + Rows per page segmented control */}
           <div className="flex flex-wrap items-center gap-3 text-[var(--text-secondary)]">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-xs">
               <span className="w-1.5 h-1.5 rounded-full bg-[#1b4332] dark:bg-[#52b788]" />
@@ -752,7 +740,7 @@ export function DataTable({
                     >
                       {limit === sz && (
                         <motion.span
-                          layoutId="activeLimitPill"
+                          layoutId={`activeLimitPill-${uid}`}
                           transition={{
                             type: "spring",
                             stiffness: 500,
@@ -777,7 +765,6 @@ export function DataTable({
             )}
           </div>
 
-          {/* Right: Page numbers with ellipsis + Jump to page */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-xs">
               <button
@@ -818,7 +805,7 @@ export function DataTable({
                     >
                       {page === item && (
                         <motion.span
-                          layoutId="activePagePill"
+                          layoutId={`activePagePill-${uid}`}
                           transition={{
                             type: "spring",
                             stiffness: 460,
@@ -861,7 +848,6 @@ export function DataTable({
               </button>
             </div>
 
-            {/* Go to page input */}
             <form
               onSubmit={handleJumpSubmit}
               className="hidden sm:flex items-center gap-1.5"

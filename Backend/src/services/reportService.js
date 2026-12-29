@@ -10,6 +10,53 @@ const REPORT_TO_RESOURCE = {
   "compare-bills": "compare-bills",
 };
 
+const REPORT_SEARCH_FIELDS = {
+  "manual-bills": [
+    "orderId",
+    "ginesysInvoiceNo",
+    "customer.name",
+    "customer.phone",
+    "cashierId",
+    "items.barcode",
+  ],
+  "order-items": [
+    "orderId",
+    "ginesysInvoiceNo",
+    "customer.name",
+    "customer.phone",
+    "items.barcode",
+  ],
+  tailoring: [
+    "tailoringNo",
+    "possOrderNo",
+    "manualBillNo",
+    "tailorName",
+    "customer.name",
+    "customer.phone",
+    "items.barcode",
+  ],
+  alterations: [
+    "alteringNo",
+    "invoiceNo",
+    "receiptNo",
+    "tailorName",
+    "customer.name",
+    "customer.phone",
+    "items.barcode",
+  ],
+  "gate-passes": ["gatePassNo", "sendTo", "items.barcode", "items.itemName"],
+  returns: ["barcode"],
+  "compare-bills": [
+    "ginesysNumber",
+    "invoiceNo",
+    "orderId",
+    "phone",
+    "barcode",
+    "location",
+    "source",
+  ],
+};
+
 export async function queryReport(type, reqQuery, locationScope, userId) {
   const resource = REPORT_TO_RESOURCE[type];
   if (!resource) return null;
@@ -28,7 +75,8 @@ export async function queryReport(type, reqQuery, locationScope, userId) {
     {
       resource,
       action: "list",
-      search: reqQuery.search,
+      search: String(reqQuery.search || "").trim(),
+      searchFields: REPORT_SEARCH_FIELDS[type] || [],
       filters,
       fromDate: reqQuery.fromDate,
       toDate: reqQuery.toDate,

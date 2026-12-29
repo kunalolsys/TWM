@@ -15,5 +15,5 @@ const termSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
-termSchema.index({ kind: 1, name: 1 });
+termSchema.index({ kind: 1, isActive: 1, name: 1 });
 export const Term = mongoose.model("Term", termSchema);

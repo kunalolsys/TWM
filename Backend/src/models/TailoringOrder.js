@@ -45,6 +45,8 @@ const tailoringOrderSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+tailoringOrderSchema.index({ createdAt: -1 });
+tailoringOrderSchema.index({ "items.barcode": 1 });
 tailoringOrderSchema.index({ locationId: 1, stage: 1, createdAt: -1 });
 tailoringOrderSchema.index({ "customer.phone": 1, manualBillNo: 1 });
 export const TailoringOrder = mongoose.model(

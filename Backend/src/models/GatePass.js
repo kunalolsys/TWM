@@ -13,6 +13,8 @@ const gatePassSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+gatePassSchema.index({ createdAt: -1 });
+gatePassSchema.index({ "items.barcode": 1 });
 gatePassSchema.index({ locationId: 1, createdAt: -1 });
 gatePassSchema.index({ sendTo: 1, status: 1 });
 export const GatePass = mongoose.model("GatePass", gatePassSchema);
