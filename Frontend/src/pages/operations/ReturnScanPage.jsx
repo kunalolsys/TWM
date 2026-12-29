@@ -15,9 +15,14 @@ import { DataTable } from "../../components/table/DataTable";
 import { shortDate } from "../../utils/formatters";
 
 const schema = Yup.object({
-  barcode: Yup.string().trim().required("Article barcode is required"),
+  barcode: Yup.string()
+    .trim()
+    .min(2, "Barcode must be at least 2 characters")
+    .max(60, "Barcode is too long")
+    .required("Article barcode is required"),
   quantity: Yup.number()
-    .integer()
+    .typeError("Quantity must be a number")
+    .integer("Quantity must be a whole number")
     .min(1, "Quantity must be at least 1")
     .required("Quantity is required"),
   returnDate: Yup.string().required("Return date is required"),
@@ -31,7 +36,14 @@ export function ReturnScanPage() {
     setLoading(true);
     apiClient
       .get("/returns", { skipGlobalLoader: true, silentError: true })
-      .then((r) => setRows(Array.isArray(r?.data) ? r.data : []))
+      .then((r) => {
+        const list = Array.isArray(r?.data?.data)
+          ? r.data.data
+          : Array.isArray(r?.data)
+            ? r.data
+            : [];
+        setRows(list);
+      })
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
   };
@@ -89,9 +101,13 @@ export function ReturnScanPage() {
           <button
             type="button"
             onClick={async () => {
-              await apiClient.delete(`/returns/${row.original._id}`);
-              toast.success("Return entry deleted");
-              load();
+              try {
+                await apiClient.delete(`/returns/${row.original._id}`);
+                toast.success("Return entry deleted");
+                load();
+              } catch {
+                toast.error("Failed to delete return entry");
+              }
             }}
             className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
           >
@@ -148,9 +164,11 @@ export function ReturnScanPage() {
               <FormInput
                 type="number"
                 min={1}
+                step={1}
                 name="quantity"
                 value={formik.values.quantity}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
               />
             </FormField>
             <FormField
@@ -162,6 +180,7 @@ export function ReturnScanPage() {
                 name="returnDate"
                 value={formik.values.returnDate}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
               />
             </FormField>
           </div>

@@ -26,21 +26,50 @@ const MEASUREMENT_CHIPS = [
   "Neck:",
 ];
 
+const VALID_STAGES = [
+  "booked",
+  "sent_to_tailor",
+  "received_from_tailor",
+  "trial",
+  "delivery",
+  "delivered",
+];
+
 const schema = Yup.object({
-  tailoringNo: Yup.string().trim().required("Tailoring No is required"),
-  possOrderNo: Yup.string().trim(),
-  manualBillNo: Yup.string().trim(),
-  tailorName: Yup.string().trim(),
-  customerName: Yup.string().trim(),
+  tailoringNo: Yup.string()
+    .trim()
+    .min(3, "Tailoring No must be at least 3 characters")
+    .max(40, "Tailoring No is too long")
+    .required("Tailoring No is required"),
+  possOrderNo: Yup.string().trim().max(50, "POSS Order No is too long"),
+  manualBillNo: Yup.string().trim().max(50, "Manual Bill No is too long"),
+  tailorName: Yup.string().trim().max(80, "Tailor name is too long"),
+  customerName: Yup.string()
+    .trim()
+    .min(2, "Enter at least 2 characters")
+    .max(100, "Customer name is too long")
+    .required("Customer name is required"),
   customerPhone: Yup.string()
     .trim()
+    .transform((v) => (v ? v.replace(/\D/g, "") : ""))
     .matches(/^[0-9]{10}$/, "Enter a valid 10-digit phone number")
     .required("Customer phone is required"),
-  customerEmail: Yup.string().trim().email("Enter a valid email"),
-  customerAddress: Yup.string().trim(),
-  type: Yup.string(),
-  stage: Yup.string(),
-  balanceAmount: Yup.number().min(0, "Cannot be negative"),
+  customerEmail: Yup.string()
+    .trim()
+    .email("Enter a valid email")
+    .max(120, "Email is too long"),
+  customerAddress: Yup.string().trim().max(300, "Address is too long"),
+  type: Yup.string().trim(),
+  stage: Yup.string()
+    .oneOf(VALID_STAGES, "Invalid stage selected")
+    .required("Stage is required"),
+  balanceAmount: Yup.number()
+    .typeError("Balance amount must be a number")
+    .min(0, "Cannot be negative")
+    .required("Balance amount is required"),
+  measurementDetails: Yup.string()
+    .trim()
+    .max(500, "Measurement notes cannot exceed 500 characters"),
 });
 
 export function TailoringBookingPage() {
@@ -65,7 +94,11 @@ export function TailoringBookingPage() {
     apiClient
       .get("/terms/dropdown?kind=item")
       .then((res) => {
-        const list = Array.isArray(res?.data) ? res.data : [];
+        const list = Array.isArray(res?.data?.data)
+          ? res.data.data
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
         setTermOptions(list.map((t) => ({ value: t.name, label: t.name })));
       })
       .catch(() => setTermOptions([]));
@@ -90,21 +123,27 @@ export function TailoringBookingPage() {
     },
     validationSchema: schema,
     onSubmit: async (values, { setSubmitting, resetForm }) => {
+      if (items.length === 0) {
+        toast.error("Please add at least one garment before submitting");
+        setSubmitting(false);
+        return;
+      }
+
       const payload = {
-        tailoringNo: values.tailoringNo,
-        possOrderNo: values.possOrderNo,
-        manualBillNo: values.manualBillNo,
-        tailorName: values.tailorName,
+        tailoringNo: values.tailoringNo.trim(),
+        possOrderNo: values.possOrderNo.trim(),
+        manualBillNo: values.manualBillNo.trim(),
+        tailorName: values.tailorName.trim(),
         type: values.type,
         stage: values.stage,
         customer: {
-          name: values.customerName,
-          phone: values.customerPhone,
-          email: values.customerEmail,
-          address: values.customerAddress,
+          name: values.customerName.trim(),
+          phone: values.customerPhone.replace(/\D/g, ""),
+          email: values.customerEmail.trim(),
+          address: values.customerAddress.trim(),
         },
         balanceAmount: Number(values.balanceAmount || 0),
-        measurementDetails: values.measurementDetails,
+        measurementDetails: values.measurementDetails.trim(),
         items,
       };
 
@@ -180,15 +219,24 @@ export function TailoringBookingPage() {
   };
 
   const addLine = () => {
-    if (!draft.barcode.trim())
-      return toast.error("Garment barcode is required");
-    if (!draft.itemName.trim()) return toast.error("Item Name is required");
+    const barcode = draft.barcode.trim();
+    const itemName = draft.itemName.trim();
+    const qty = Number(draft.qty);
+
+    if (!barcode) return toast.error("Garment barcode is required");
+    if (!itemName) return toast.error("Item Name is required");
+    if (!Number.isInteger(qty) || qty < 1) {
+      return toast.error("Quantity must be a whole number of at least 1");
+    }
+
     setItems((p) => [
       ...p,
       {
-        ...draft,
-        barcode: draft.barcode.trim(),
-        qty: Math.max(1, Number(draft.qty || 1)),
+        possOrderNo: draft.possOrderNo.trim(),
+        itemName,
+        barcode,
+        uniqueCode: draft.uniqueCode.trim(),
+        qty,
         ...(barcodeMeta ? { meta: barcodeMeta } : {}),
       },
     ]);
@@ -246,27 +294,39 @@ export function TailoringBookingPage() {
                 onBlur={formik.handleBlur}
               />
             </FormField>
-            <FormField label="POSS Order No">
+            <FormField
+              label="POSS Order No"
+              error={formik.touched.possOrderNo && formik.errors.possOrderNo}
+            >
               <FormInput
                 name="possOrderNo"
                 value={formik.values.possOrderNo}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="POSS-101"
               />
             </FormField>
-            <FormField label="Manual Bill No">
+            <FormField
+              label="Manual Bill No"
+              error={formik.touched.manualBillNo && formik.errors.manualBillNo}
+            >
               <FormInput
                 name="manualBillNo"
                 value={formik.values.manualBillNo}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="MB-XXXXXX"
               />
             </FormField>
-            <FormField label="Tailor Name">
+            <FormField
+              label="Tailor Name"
+              error={formik.touched.tailorName && formik.errors.tailorName}
+            >
               <FormInput
                 name="tailorName"
                 value={formik.values.tailorName}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="Master Rahim"
               />
             </FormField>
@@ -275,6 +335,7 @@ export function TailoringBookingPage() {
                 name="type"
                 value={formik.values.type}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 searchable={true}
                 options={[
                   { value: "Trial And Delivery", label: "Trial And Delivery" },
@@ -283,11 +344,16 @@ export function TailoringBookingPage() {
                 ]}
               />
             </FormField>
-            <FormField label={editId ? "Stage" : "Initial Stage"}>
+            <FormField
+              label={editId ? "Stage" : "Initial Stage"}
+              required
+              error={formik.touched.stage && formik.errors.stage}
+            >
               <FormSelect
                 name="stage"
                 value={formik.values.stage}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 searchable={true}
                 options={[
                   { value: "booked", label: "Booked" },
@@ -307,11 +373,16 @@ export function TailoringBookingPage() {
 
         <FormSection title="Customer Details">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <FormField label="Customer Name">
+            <FormField
+              label="Customer Name"
+              required
+              error={formik.touched.customerName && formik.errors.customerName}
+            >
               <FormInput
                 name="customerName"
                 value={formik.values.customerName}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="Full name"
               />
             </FormField>
@@ -346,6 +417,7 @@ export function TailoringBookingPage() {
             </FormField>
             <FormField
               label="Balance Amount (₹)"
+              required
               error={
                 formik.touched.balanceAmount && formik.errors.balanceAmount
               }
@@ -356,15 +428,22 @@ export function TailoringBookingPage() {
                 name="balanceAmount"
                 value={formik.values.balanceAmount}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
               />
             </FormField>
           </div>
-          <FormField label="Customer Address">
+          <FormField
+            label="Customer Address"
+            error={
+              formik.touched.customerAddress && formik.errors.customerAddress
+            }
+          >
             <FormTextarea
               rows={2}
               name="customerAddress"
               value={formik.values.customerAddress}
               onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
               placeholder="Street, City, PIN"
             />
           </FormField>
@@ -392,7 +471,7 @@ export function TailoringBookingPage() {
                   }
                 />
               </FormField>
-              <FormField label="Barcode">
+              <FormField label="Barcode" required>
                 <BarcodeLookupInput
                   value={draft.barcode}
                   onChange={(val) => {
@@ -410,7 +489,7 @@ export function TailoringBookingPage() {
                   placeholder="Scan tag or NBC"
                 />
               </FormField>
-              <FormField label="Item Name">
+              <FormField label="Item Name" required>
                 {isNbc ? (
                   <FormSelect
                     value={draft.itemName}
@@ -440,10 +519,11 @@ export function TailoringBookingPage() {
                   placeholder="UC-01"
                 />
               </FormField>
-              <FormField label="Qty">
+              <FormField label="Qty" required>
                 <FormInput
                   type="number"
                   min={1}
+                  step={1}
                   value={draft.qty}
                   onChange={(e) => setDraft({ ...draft, qty: e.target.value })}
                 />
@@ -477,12 +557,19 @@ export function TailoringBookingPage() {
               </button>
             ))}
           </div>
-          <FormField label="Measurement & Styling Notes">
+          <FormField
+            label="Measurement & Styling Notes"
+            error={
+              formik.touched.measurementDetails &&
+              formik.errors.measurementDetails
+            }
+          >
             <FormTextarea
               rows={2}
               name="measurementDetails"
               value={formik.values.measurementDetails}
               onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
               placeholder="Chest, shoulder, sleeve, fitting notes..."
             />
           </FormField>

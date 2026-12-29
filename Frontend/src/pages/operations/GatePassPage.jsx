@@ -16,11 +16,19 @@ import {
   FormSelect,
 } from "../../components/form/FormKit";
 
+const VALID_STATUSES = ["Dispatched", "Pending", "Completed"];
+
 const schema = Yup.object({
-  gatePassNo: Yup.string().trim().required("Gate Pass No is required"),
+  gatePassNo: Yup.string()
+    .trim()
+    .min(3, "Gate Pass No must be at least 3 characters")
+    .max(40, "Gate Pass No is too long")
+    .required("Gate Pass No is required"),
   sendTo: Yup.string().trim().required("Destination is required"),
   deliveryDate: Yup.string().required("Delivery date is required"),
-  status: Yup.string().required("Status is required"),
+  status: Yup.string()
+    .oneOf(VALID_STATUSES, "Invalid status selected")
+    .required("Status is required"),
 });
 
 export function GatePassPage() {
@@ -41,7 +49,11 @@ export function GatePassPage() {
     apiClient
       .get("/terms/dropdown?kind=item")
       .then((res) => {
-        const list = Array.isArray(res?.data) ? res.data : [];
+        const list = Array.isArray(res?.data?.data)
+          ? res.data.data
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
         setTermOptions(list.map((t) => ({ value: t.name, label: t.name })));
       })
       .catch(() => setTermOptions([]));
@@ -75,13 +87,22 @@ export function GatePassPage() {
     },
     validationSchema: schema,
     onSubmit: async (values, { setSubmitting, resetForm }) => {
+      if (items.length === 0) {
+        toast.error("Please add at least one article before submitting");
+        setSubmitting(false);
+        return;
+      }
+
       try {
         const selectedLoc = locations.find(
           (loc) => (loc.name || loc.code || String(loc._id)) === values.sendTo,
         );
 
         await apiClient.post("/gate-passes", {
-          ...values,
+          gatePassNo: values.gatePassNo.trim(),
+          sendTo: values.sendTo.trim(),
+          deliveryDate: values.deliveryDate,
+          status: values.status,
           locationId: selectedLoc?._id || "",
           items,
         });
@@ -119,14 +140,23 @@ export function GatePassPage() {
   };
 
   const addLine = () => {
-    if (!draft.barcode.trim()) return toast.error("Barcode is required");
-    if (!draft.itemName.trim()) return toast.error("Item Name is required");
+    const barcode = draft.barcode.trim();
+    const itemName = draft.itemName.trim();
+    const quantity = Number(draft.quantity);
+
+    if (!barcode) return toast.error("Barcode is required");
+    if (!itemName) return toast.error("Item Name is required");
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      return toast.error("Quantity must be a whole number of at least 1");
+    }
+
     setItems((p) => [
       ...p,
       {
-        ...draft,
-        barcode: draft.barcode.trim(),
-        quantity: Math.max(1, Number(draft.quantity || 1)),
+        barcode,
+        itemName,
+        itemDesc: draft.itemDesc.trim(),
+        quantity,
         ...(barcodeMeta ? { meta: barcodeMeta } : {}),
       },
     ]);
@@ -202,13 +232,19 @@ export function GatePassPage() {
                 name="deliveryDate"
                 value={formik.values.deliveryDate}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
               />
             </FormField>
-            <FormField label="Status" required>
+            <FormField
+              label="Status"
+              required
+              error={formik.touched.status && formik.errors.status}
+            >
               <FormSelect
                 name="status"
                 value={formik.values.status}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 searchable={true}
                 options={[
                   { value: "Dispatched", label: "Dispatched" },
@@ -233,7 +269,7 @@ export function GatePassPage() {
             onRemove={(i) => setItems((p) => p.filter((_, idx) => idx !== i))}
           >
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
-              <FormField label="Barcode">
+              <FormField label="Barcode" required>
                 <BarcodeLookupInput
                   value={draft.barcode}
                   onChange={(val) => {
@@ -251,7 +287,7 @@ export function GatePassPage() {
                   placeholder="Scan tag or NBC"
                 />
               </FormField>
-              <FormField label="Item Name">
+              <FormField label="Item Name" required>
                 {isNbc ? (
                   <FormSelect
                     value={draft.itemName}
@@ -281,10 +317,11 @@ export function GatePassPage() {
                   placeholder="Color / Note"
                 />
               </FormField>
-              <FormField label="Quantity">
+              <FormField label="Quantity" required>
                 <FormInput
                   type="number"
                   min={1}
+                  step={1}
                   value={draft.quantity}
                   onChange={(e) =>
                     setDraft({ ...draft, quantity: e.target.value })
