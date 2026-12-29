@@ -21,6 +21,25 @@ export const getLocation = async (req, res) => {
     return res.status(404).json({ ok: false, message: "Location not found" });
   res.json({ ok: true, data: r.data, engine: r.engine, target: r.target });
 };
+export const listLocationDropdown = async (_req, res) => {
+  const r = await runQueryWithEnvMediator({
+    resource: "locations",
+    action: "list",
+    sortField: "sortOrder",
+    sortDir: "asc",
+    limit: 500,
+  });
+
+  const data = (Array.isArray(r?.data) ? r.data : [])
+    .filter((loc) => loc.isActive !== false)
+    .map((loc) => ({
+      _id: loc._id || loc.id,
+      name: loc.name || loc.label || "",
+      code: loc.code || "",
+    }));
+
+  res.json({ ok: true, data, engine: r.engine, target: r.target });
+};
 export const createLocation = async (req, res) => {
   const r = await runQueryWithEnvMediator({
     resource: "locations",

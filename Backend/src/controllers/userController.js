@@ -60,6 +60,7 @@ export const getUserAvatar = (req, res) => {
 
 export const listUsers = async (_req, res) => {
   const superAdminRoleIds = new Set();
+  const roleMap = new Map();
 
   try {
     const rolesRes = await runQueryWithEnvMediator({
@@ -69,11 +70,14 @@ export const listUsers = async (_req, res) => {
     });
     const allRoles = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
     for (const role of allRoles) {
+      const id = String(role?._id || role?.id || "").trim();
+      if (id) roleMap.set(id, role);
+
       const rName = String(role?.name || role?.label || "")
         .toLowerCase()
         .replace(/[\s_-]+/g, "");
-      if (rName === "superadmin" && (role?._id || role?.id)) {
-        superAdminRoleIds.add(String(role._id || role.id));
+      if (rName === "superadmin" && id) {
+        superAdminRoleIds.add(id);
       }
     }
   } catch {
@@ -109,7 +113,35 @@ export const listUsers = async (_req, res) => {
         .replace(/[\s_-]+/g, "");
       return username !== "superadmin";
     })
-    .map(stripSensitive);
+    .map((u) => {
+      const safe = stripSensitive(u);
+      const roleId = String(
+        safe?.role?._id || safe?.role?.id || safe?.role || "",
+      ).trim();
+
+      const hasRoleFields =
+        safe.role &&
+        typeof safe.role === "object" &&
+        ("name" in safe.role || "label" in safe.role);
+
+      const roleDoc = hasRoleFields ? safe.role : roleMap.get(roleId) || null;
+
+      return {
+        ...safe,
+        role: roleDoc
+          ? {
+              _id: roleDoc._id || roleDoc.id || roleId,
+              name: roleDoc.name || "",
+              label: roleDoc.label || roleDoc.name || "",
+            }
+          : {
+              _id: roleId,
+              name: "",
+              label: "",
+            },
+        roleName: roleDoc?.label || roleDoc?.name || "",
+      };
+    });
 
   res.json({ ok: true, data, engine: r.engine, target: r.target });
 };

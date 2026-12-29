@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { toast } from "sonner";
@@ -32,15 +32,33 @@ const schema = Yup.object({
 
 export function AlterationBookingPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get("id");
+  const [loadingEdit, setLoadingEdit] = useState(false);
+
   const [draft, setDraft] = useState({
     barcode: "",
-    itemName: "SUIT",
+    itemName: "",
     itemDesc: "",
     qty: 1,
     tailorName: "",
   });
   const [barcodeMeta, setBarcodeMeta] = useState(null);
   const [items, setItems] = useState([]);
+  const [termOptions, setTermOptions] = useState([]);
+
+  // Nayi dropdown API se saare item terms fetch karein (no listing API)
+  useEffect(() => {
+    apiClient
+      .get("/terms/dropdown?kind=item")
+      .then((res) => {
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setTermOptions(list.map((t) => ({ value: t.name, label: t.name })));
+      })
+      .catch(() => setTermOptions([]));
+  }, []);
+
+  const isNbc = draft.barcode.trim().toUpperCase() === "NBC";
 
   const formik = useFormik({
     initialValues: {
@@ -58,32 +76,40 @@ export function AlterationBookingPage() {
     },
     validationSchema: schema,
     onSubmit: async (values, { setSubmitting, resetForm }) => {
+      const payload = {
+        alteringNo: values.alteringNo,
+        invoiceNo: values.invoiceNo,
+        receiptNo: values.receiptNo,
+        tailorName: values.tailorName || items[0]?.tailorName || "",
+        stage: values.stage,
+        customer: {
+          name: values.customerName,
+          phone: values.customerPhone,
+          email: values.customerEmail,
+          address: values.customerAddress,
+        },
+        balanceAmount: Number(values.balanceAmount || 0),
+        measurementDetails: values.measurementDetails,
+        items,
+      };
+
       try {
-        await apiClient.post("/alterations", {
-          alteringNo: values.alteringNo,
-          invoiceNo: values.invoiceNo,
-          receiptNo: values.receiptNo,
-          tailorName: values.tailorName || items[0]?.tailorName || "",
-          stage: values.stage,
-          customer: {
-            name: values.customerName,
-            phone: values.customerPhone,
-            email: values.customerEmail,
-            address: values.customerAddress,
-          },
-          balanceAmount: Number(values.balanceAmount || 0),
-          measurementDetails: values.measurementDetails,
-          items,
-        });
-        toast.success(`Alteration ${values.alteringNo} saved`);
-        setItems([]);
-        setBarcodeMeta(null);
-        resetForm({
-          values: {
-            ...formik.initialValues,
-            alteringNo: `AB-${Date.now().toString().slice(-6)}`,
-          },
-        });
+        if (editId) {
+          await apiClient.patch(`/alterations/${editId}`, payload);
+          toast.success(`Alteration ${values.alteringNo} updated`);
+          navigate("/alteration/queues");
+        } else {
+          await apiClient.post("/alterations", payload);
+          toast.success(`Alteration ${values.alteringNo} saved`);
+          setItems([]);
+          setBarcodeMeta(null);
+          resetForm({
+            values: {
+              ...formik.initialValues,
+              alteringNo: `AB-${Date.now().toString().slice(-6)}`,
+            },
+          });
+        }
       } catch {
       } finally {
         setSubmitting(false);
@@ -91,51 +117,57 @@ export function AlterationBookingPage() {
     },
   });
 
-  // Barcode API response ko draft & formik state mein save/autofill karein
+  // Edit mode: GET by ID se detail fetch karke form & items pre-fill karein
+  useEffect(() => {
+    if (!editId) return;
+    setLoadingEdit(true);
+    apiClient
+      .get(`/alterations/${editId}`)
+      .then((res) => {
+        const d = res?.data?.data || res?.data;
+        if (!d) return;
+        formik.setValues({
+          alteringNo: d.alteringNo || "",
+          invoiceNo: d.invoiceNo || "",
+          receiptNo: d.receiptNo || "",
+          tailorName: d.tailorName || "",
+          customerName: d.customer?.name || "",
+          customerPhone: d.customer?.phone || "",
+          customerEmail: d.customer?.email || "",
+          customerAddress: d.customer?.address || "",
+          balanceAmount: Number(d.balanceAmount || 0),
+          stage: d.stage || "booked",
+          measurementDetails: d.measurementDetails || "",
+        });
+        setItems(Array.isArray(d.items) ? d.items : []);
+      })
+      .catch(() => {
+        toast.error("Failed to load alteration order");
+      })
+      .finally(() => setLoadingEdit(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
+
+  // Barcode API response: teeno keys milakar itemName banayein, itemDesc blank chhodein
   const handleBarcodeFound = (raw, code) => {
-    const d = raw?.data || raw || {};
+    const d = raw?.data?.data || raw?.data || raw || {};
     setBarcodeMeta(d);
+
+    const combinedName = [d.division, d.section_name, d.sub_section_name]
+      .filter(Boolean)
+      .join(" - ");
 
     setDraft((prev) => ({
       ...prev,
       barcode: code,
-      itemName: d.itemName || d.item_name || d.product_name || prev.itemName,
-      itemDesc:
-        d.itemDesc ||
-        d.description ||
-        d.design_name ||
-        d.color ||
-        prev.itemDesc,
-      qty: Number(d.qty || prev.qty || 1),
+      itemName: combinedName || prev.itemName,
+      itemDesc: "", // User khud enter karega
     }));
-
-    if (d.invoiceNo || d.invoice_no) {
-      formik.setFieldValue("invoiceNo", d.invoiceNo || d.invoice_no);
-    }
-    if (d.receiptNo || d.receipt_no) {
-      formik.setFieldValue("receiptNo", d.receiptNo || d.receipt_no);
-    }
-    if (d.customerName || d.customer_name) {
-      formik.setFieldValue("customerName", d.customerName || d.customer_name);
-    }
-    if (d.customerPhone || d.mobile || d.phone) {
-      formik.setFieldValue(
-        "customerPhone",
-        String(d.customerPhone || d.mobile || d.phone)
-          .replace(/\D/g, "")
-          .slice(-10),
-      );
-    }
-    if (d.customerEmail || d.email) {
-      formik.setFieldValue("customerEmail", d.customerEmail || d.email);
-    }
-    if (d.customerAddress || d.address) {
-      formik.setFieldValue("customerAddress", d.customerAddress || d.address);
-    }
   };
 
   const addLine = () => {
     if (!draft.barcode.trim()) return toast.error("Barcode is required");
+    if (!draft.itemName.trim()) return toast.error("Item Name is required");
     setItems((p) => [
       ...p,
       {
@@ -147,7 +179,7 @@ export function AlterationBookingPage() {
     ]);
     setDraft({
       barcode: "",
-      itemName: "SUIT",
+      itemName: "",
       itemDesc: "",
       qty: 1,
       tailorName: "",
@@ -164,7 +196,7 @@ export function AlterationBookingPage() {
           </div>
           <div>
             <h1 className="text-2xl font-display font-semibold">
-              Alteration Booking Form
+              {editId ? "Edit Alteration Order" : "Alteration Booking Form"}
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
               Complete AlterationOrder schema with Formik + Yup validation
@@ -223,7 +255,7 @@ export function AlterationBookingPage() {
                 placeholder="Master Farooq"
               />
             </FormField>
-            <FormField label="Initial Stage">
+            <FormField label={editId ? "Stage" : "Initial Stage"}>
               <FormSelect
                 name="stage"
                 value={formik.values.stage}
@@ -317,26 +349,51 @@ export function AlterationBookingPage() {
               <FormField label="Barcode">
                 <BarcodeLookupInput
                   value={draft.barcode}
-                  onChange={(val) => setDraft({ ...draft, barcode: val })}
+                  onChange={(val) => {
+                    setDraft({
+                      ...draft,
+                      barcode: val,
+                      ...(val.trim().toUpperCase() === "NBC"
+                        ? { itemName: "" }
+                        : {}),
+                    });
+                    if (val.trim().toUpperCase() === "NBC")
+                      setBarcodeMeta(null);
+                  }}
                   onFound={handleBarcodeFound}
-                  placeholder="Scan tag"
+                  placeholder="Scan tag or NBC"
                 />
               </FormField>
+
               <FormField label="Item Name">
-                <FormInput
-                  value={draft.itemName}
-                  onChange={(e) =>
-                    setDraft({ ...draft, itemName: e.target.value })
-                  }
-                />
+                {isNbc ? (
+                  <FormSelect
+                    value={draft.itemName}
+                    onChange={(e) =>
+                      setDraft({ ...draft, itemName: e.target.value })
+                    }
+                    searchable={true}
+                    options={termOptions}
+                    placeholder="Select item"
+                  />
+                ) : (
+                  <FormInput
+                    value={draft.itemName}
+                    onChange={(e) =>
+                      setDraft({ ...draft, itemName: e.target.value })
+                    }
+                    placeholder="Auto from barcode"
+                  />
+                )}
               </FormField>
+
               <FormField label="Description">
                 <FormInput
                   value={draft.itemDesc}
                   onChange={(e) =>
                     setDraft({ ...draft, itemDesc: e.target.value })
                   }
-                  placeholder="Sleeve trim"
+                  placeholder="Enter description"
                 />
               </FormField>
               <FormField label="Qty">
@@ -396,10 +453,14 @@ export function AlterationBookingPage() {
           </button>
           <button
             type="submit"
-            disabled={formik.isSubmitting}
+            disabled={formik.isSubmitting || loadingEdit}
             className="btn-pine px-6 py-2.5 text-xs"
           >
-            {formik.isSubmitting ? "Saving..." : "Submit Alteration"}
+            {formik.isSubmitting
+              ? "Saving..."
+              : editId
+                ? "Update Alteration"
+                : "Submit Alteration"}
           </button>
         </FormActionsBar>
       </form>

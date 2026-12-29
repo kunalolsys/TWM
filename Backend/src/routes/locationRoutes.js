@@ -10,6 +10,7 @@ import {
 } from "../schemas/locationSchema.js";
 import {
   listLocations,
+  listLocationDropdown,
   getLocation,
   createLocation,
   reorderLocations,
@@ -18,7 +19,19 @@ import {
 } from "../controllers/locationController.js";
 
 const router = Router();
-router.get("/", authorizePermission(PERMISSIONS.MASTERS_MANAGE), asyncHandler(listLocations));
+router.get(
+  "/",
+  authorizePermission(PERMISSIONS.MASTERS_MANAGE),
+  asyncHandler(listLocations),
+);
+
+// ⚠️ Yeh /:id se UPAR hona zaroori hai
+router.get(
+  "/dropdown",
+  authorizePermission(PERMISSIONS.MASTERS_MANAGE),
+  asyncHandler(listLocationDropdown),
+);
+
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),

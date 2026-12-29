@@ -10,11 +10,25 @@ import {
   createTerm,
   updateTerm,
   deleteTerm,
+  listTermDropdown,
 } from "../controllers/termController.js";
 
 const router = Router();
-router.get("/", authorizePermission(PERMISSIONS.MASTERS_MANAGE), asyncHandler(listTerms));
-router.get("/:id", authorizePermission(PERMISSIONS.MASTERS_MANAGE), asyncHandler(getTerm));
+router.get(
+  "/",
+  authorizePermission(PERMISSIONS.MASTERS_MANAGE),
+  asyncHandler(listTerms),
+);
+router.get(
+  "/dropdown",
+  authorizePermission(PERMISSIONS.MASTERS_MANAGE),
+  asyncHandler(listTermDropdown),
+);
+router.get(
+  "/:id",
+  authorizePermission(PERMISSIONS.MASTERS_MANAGE),
+  asyncHandler(getTerm),
+);
 router.post(
   "/",
   authorizePermission(PERMISSIONS.MASTERS_MANAGE),

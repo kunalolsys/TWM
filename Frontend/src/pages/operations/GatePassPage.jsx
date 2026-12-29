@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { toast } from "sonner";
 import { Truck, Plus } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
+import { BarcodeLookupInput } from "../../components/form/BarcodeLookupInput";
 import {
   FormActionsBar,
   FormDatePicker,
@@ -26,11 +27,44 @@ export function GatePassPage() {
   const navigate = useNavigate();
   const [draft, setDraft] = useState({
     barcode: "",
-    itemName: "COAT",
+    itemName: "",
     itemDesc: "",
     quantity: 1,
   });
+  const [barcodeMeta, setBarcodeMeta] = useState(null);
   const [items, setItems] = useState([]);
+  const [termOptions, setTermOptions] = useState([]);
+  const [locations, setLocations] = useState([]);
+
+  // Dropdown API se saare item terms aur locations fetch karein
+  useEffect(() => {
+    apiClient
+      .get("/terms/dropdown?kind=item")
+      .then((res) => {
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setTermOptions(list.map((t) => ({ value: t.name, label: t.name })));
+      })
+      .catch(() => setTermOptions([]));
+
+    apiClient
+      .get("/locations/dropdown")
+      .then((res) => {
+        const list = Array.isArray(res?.data?.data)
+          ? res.data.data
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
+        setLocations(list);
+      })
+      .catch(() => setLocations([]));
+  }, []);
+
+  const locationOptions = locations.map((loc) => ({
+    value: loc.name || loc.code || String(loc._id),
+    label: loc.name || loc.code || String(loc._id),
+  }));
+
+  const isNbc = draft.barcode.trim().toUpperCase() === "NBC";
 
   const formik = useFormik({
     initialValues: {
@@ -42,9 +76,18 @@ export function GatePassPage() {
     validationSchema: schema,
     onSubmit: async (values, { setSubmitting, resetForm }) => {
       try {
-        await apiClient.post("/gate-passes", { ...values, items });
+        const selectedLoc = locations.find(
+          (loc) => (loc.name || loc.code || String(loc._id)) === values.sendTo,
+        );
+
+        await apiClient.post("/gate-passes", {
+          ...values,
+          locationId: selectedLoc?._id || "",
+          items,
+        });
         toast.success(`Gate pass ${values.gatePassNo} issued`);
         setItems([]);
+        setBarcodeMeta(null);
         resetForm({
           values: {
             ...formik.initialValues,
@@ -58,17 +101,37 @@ export function GatePassPage() {
     },
   });
 
+  // Barcode API response: teeno keys milakar itemName banayein, itemDesc blank chhodein
+  const handleBarcodeFound = (raw, code) => {
+    const d = raw?.data?.data || raw?.data || raw || {};
+    setBarcodeMeta(d);
+
+    const combinedName = [d.division, d.section_name, d.sub_section_name]
+      .filter(Boolean)
+      .join(" - ");
+
+    setDraft((prev) => ({
+      ...prev,
+      barcode: code,
+      itemName: combinedName || prev.itemName,
+      itemDesc: "",
+    }));
+  };
+
   const addLine = () => {
     if (!draft.barcode.trim()) return toast.error("Barcode is required");
+    if (!draft.itemName.trim()) return toast.error("Item Name is required");
     setItems((p) => [
       ...p,
       {
         ...draft,
         barcode: draft.barcode.trim(),
         quantity: Math.max(1, Number(draft.quantity || 1)),
+        ...(barcodeMeta ? { meta: barcodeMeta } : {}),
       },
     ]);
-    setDraft({ barcode: "", itemName: "COAT", itemDesc: "", quantity: 1 });
+    setDraft({ barcode: "", itemName: "", itemDesc: "", quantity: 1 });
+    setBarcodeMeta(null);
   };
 
   return (
@@ -120,12 +183,14 @@ export function GatePassPage() {
               required
               error={formik.touched.sendTo && formik.errors.sendTo}
             >
-              <FormInput
+              <FormSelect
                 name="sendTo"
                 value={formik.values.sendTo}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
-                placeholder="Workshop / Branch"
+                searchable={true}
+                options={locationOptions}
+                placeholder="Select location"
               />
             </FormField>
             <FormField
@@ -169,21 +234,43 @@ export function GatePassPage() {
           >
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
               <FormField label="Barcode">
-                <FormInput
+                <BarcodeLookupInput
                   value={draft.barcode}
-                  onChange={(e) =>
-                    setDraft({ ...draft, barcode: e.target.value })
-                  }
-                  placeholder="Scan tag"
+                  onChange={(val) => {
+                    setDraft({
+                      ...draft,
+                      barcode: val,
+                      ...(val.trim().toUpperCase() === "NBC"
+                        ? { itemName: "" }
+                        : {}),
+                    });
+                    if (val.trim().toUpperCase() === "NBC")
+                      setBarcodeMeta(null);
+                  }}
+                  onFound={handleBarcodeFound}
+                  placeholder="Scan tag or NBC"
                 />
               </FormField>
               <FormField label="Item Name">
-                <FormInput
-                  value={draft.itemName}
-                  onChange={(e) =>
-                    setDraft({ ...draft, itemName: e.target.value })
-                  }
-                />
+                {isNbc ? (
+                  <FormSelect
+                    value={draft.itemName}
+                    onChange={(e) =>
+                      setDraft({ ...draft, itemName: e.target.value })
+                    }
+                    searchable={true}
+                    options={termOptions}
+                    placeholder="Select item"
+                  />
+                ) : (
+                  <FormInput
+                    value={draft.itemName}
+                    onChange={(e) =>
+                      setDraft({ ...draft, itemName: e.target.value })
+                    }
+                    placeholder="Auto from barcode"
+                  />
+                )}
               </FormField>
               <FormField label="Item Desc">
                 <FormInput
@@ -227,6 +314,7 @@ export function GatePassPage() {
             onClick={() => {
               formik.resetForm();
               setItems([]);
+              setBarcodeMeta(null);
             }}
             className="btn-ghost px-4 py-2.5 text-xs"
           >

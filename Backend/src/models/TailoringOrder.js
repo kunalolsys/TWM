@@ -3,7 +3,7 @@ const { ObjectId } = mongoose.Schema.Types;
 const tailoringOrderSchema = new mongoose.Schema(
   {
     tailoringNo: { type: String, required: true, unique: true },
-    locationId: { type: ObjectId, ref: "Location", required: true },
+    locationId: { type: ObjectId, ref: "Location", required: false },
     possOrderNo: String,
     manualBillNo: String,
     tailorName: String,

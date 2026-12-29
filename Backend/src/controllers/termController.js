@@ -49,3 +49,24 @@ export const deleteTerm = async (req, res) => {
   });
   res.json({ ok: true, engine: r.engine, target: r.target });
 };
+export const listTermDropdown = async (req, res) => {
+  const filters = { isActive: { op: "ne", value: false } };
+  if (req.query.kind) filters.kind = req.query.kind;
+
+  const r = await runQueryWithEnvMediator({
+    resource: "terms",
+    action: "list",
+    filters,
+    sortField: "name",
+    sortDir: "asc",
+    limit: 500,
+  });
+
+  const data = (Array.isArray(r?.data) ? r.data : []).map((t) => ({
+    _id: t._id || t.id,
+    name: t.name,
+    kind: t.kind,
+  }));
+
+  res.json({ ok: true, data, engine: r.engine, target: r.target });
+};
