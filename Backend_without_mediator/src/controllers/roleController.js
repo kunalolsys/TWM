@@ -126,6 +126,19 @@ export const deleteRole = async (req, res) => {
       .json({ ok: false, message: "System role cannot be deleted" });
   }
 
+  // Check if any non-deleted user is assigned to this role
+  const linkedUsersCount = await User.countDocuments({
+    role: role._id,
+    isDeleted: { $ne: true },
+  });
+
+  if (linkedUsersCount > 0) {
+    return res.status(400).json({
+      ok: false,
+      message: `Cannot delete role "${role.label}" because it is assigned to ${linkedUsersCount} user(s). First change the role in those users.`,
+    });
+  }
+
   role.isDeleted = true;
   role.deletedAt = new Date();
   role.deletedBy = req.user?._id || req.user?.id || null;

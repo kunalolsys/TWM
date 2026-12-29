@@ -28,42 +28,50 @@ import { PasswordStrengthMeter } from "../../components/form/PasswordStrengthMet
 import { PermissionMatrix } from "../../components/rbac/PermissionMatrix";
 import { downloadBackendFile } from "../../utils/downloadFile";
 import { resolveAssetUrl, shortDate } from "../../utils/formatters";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 
 const TABLE_PREF_KEY = "users";
 const PREF_STORAGE_KEY = `himaira_table_pref_${TABLE_PREF_KEY}`;
 
-const strongPasswordRule = Yup.string().when("$isEdit", {
-  is: false,
-  then: (s) =>
-    s
-      .required("Password is required")
-      .min(8, "At least 8 characters")
-      .matches(/[A-Z]/, "Add an uppercase letter")
-      .matches(/[a-z]/, "Add a lowercase letter")
-      .matches(/\d/, "Add a number")
-      .matches(/[^A-Za-z0-9]/, "Add a special character"),
-  otherwise: (s) =>
-    s
-      .min(8, "At least 8 characters")
-      .matches(/[A-Z]/, "Add an uppercase letter")
-      .matches(/\d/, "Add a number")
-      .notRequired(),
-});
-
-const userSchema = Yup.object({
-  username: Yup.string().trim().required("Username is required"),
-  email: Yup.string().email("Invalid email").required("Email is required"),
-  mobile: Yup.string()
-    .matches(/^\d{10}$/, "Enter valid 10-digit mobile")
-    .nullable(),
-  employeeCode: Yup.string().trim().nullable(),
-  accountantLevel: Yup.string().trim().nullable(),
-  role: Yup.string().required("Role is required"),
-  status: Yup.string().oneOf(["Active", "Blocked"]).required(),
-  locations: Yup.array().of(Yup.string()),
-  headUserId: Yup.string().nullable(),
-  password: strongPasswordRule,
-});
+const getUserSchema = (isEdit) =>
+  Yup.object({
+    username: Yup.string().trim().required("Username is required"),
+    email: Yup.string().email("Invalid email").required("Email is required"),
+    mobile: Yup.string()
+      .matches(/^\d{10}$/, "Enter valid 10-digit mobile")
+      .nullable(),
+    employeeCode: Yup.string().trim().nullable(),
+    accountantLevel: Yup.string().trim().nullable(),
+    role: Yup.string().required("Role is required"),
+    status: Yup.string().oneOf(["Active", "Blocked"]).required(),
+    locations: Yup.array().of(Yup.string()),
+    headUserId: Yup.string().nullable(),
+    password: isEdit
+      ? Yup.string()
+          .trim()
+          .test(
+            "strong-optional-password",
+            "Password must be 8+ chars with uppercase, lowercase, number & special char",
+            (val) => {
+              if (!val) return true; // Edit mein blank allowed hai
+              return (
+                val.length >= 8 &&
+                /[A-Z]/.test(val) &&
+                /[a-z]/.test(val) &&
+                /\d/.test(val) &&
+                /[^A-Za-z0-9]/.test(val)
+              );
+            },
+          )
+      : Yup.string()
+          .trim()
+          .required("Password is required")
+          .min(8, "At least 8 characters")
+          .matches(/[A-Z]/, "Add an uppercase letter")
+          .matches(/[a-z]/, "Add a lowercase letter")
+          .matches(/\d/, "Add a number")
+          .matches(/[^A-Za-z0-9]/, "Add a special character"),
+  });
 
 function FormSection({ icon: Icon, title, subtitle, children }) {
   return (
@@ -106,6 +114,9 @@ export function UsersPage() {
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState("");
 
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
   const [permDrawerUser, setPermDrawerUser] = useState(null);
   const [overrideValue, setOverrideValue] = useState([]);
   const [roleBasePerms, setRoleBasePerms] = useState([]);
@@ -114,6 +125,8 @@ export function UsersPage() {
   const [columnOrder, setColumnOrder] = useState([]);
   const [columnVisibility, setColumnVisibility] = useState({});
   const [pinned, setPinned] = useState({ userActions: "right" });
+
+  const validationSchema = useMemo(() => getUserSchema(!!editing), [editing]);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -130,9 +143,15 @@ export function UsersPage() {
   const fetchMeta = useCallback(async () => {
     try {
       const [locRes, roleRes, catRes] = await Promise.all([
-        apiClient.get("/locations", { skipGlobalLoader: true, silentError: true }),
+        apiClient.get("/locations", {
+          skipGlobalLoader: true,
+          silentError: true,
+        }),
         apiClient.get("/roles", { skipGlobalLoader: true, silentError: true }),
-        apiClient.get("/roles/modules", { skipGlobalLoader: true, silentError: true }),
+        apiClient.get("/roles/modules", {
+          skipGlobalLoader: true,
+          silentError: true,
+        }),
       ]);
       setLocationsList(Array.isArray(locRes?.data) ? locRes.data : []);
       setRolesList(Array.isArray(roleRes?.data) ? roleRes.data : []);
@@ -244,9 +263,7 @@ export function UsersPage() {
         .filter((u) => !editing || u._id !== editing._id)
         .map((u) => {
           const roleLabel =
-            typeof u.role === "object"
-              ? u.role?.label || u.role?.name
-              : u.role;
+            typeof u.role === "object" ? u.role?.label || u.role?.name : u.role;
           return {
             value: u._id,
             label: `${u.username} (${roleLabel || "—"})`,
@@ -287,8 +304,7 @@ export function UsersPage() {
 
   const formik = useFormik({
     enableReinitialize: true,
-    validationSchema: userSchema,
-    validationContext: { isEdit: !!editing },
+    validationSchema,
     initialValues: {
       username: editing?.username || "",
       email: editing?.email || "",
@@ -322,7 +338,9 @@ export function UsersPage() {
         fd.append("headUserId", values.headUserId || "");
         fd.append("locations", JSON.stringify(values.locations || []));
 
-        if (values.password) fd.append("password", values.password);
+        if (values.password && values.password.trim()) {
+          fd.append("password", values.password.trim());
+        }
         if (avatarFile) fd.append("avatar", avatarFile);
 
         if (editing) {
@@ -411,11 +429,19 @@ export function UsersPage() {
     setAvatarPreview(URL.createObjectURL(file));
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Delete this user?")) return;
-    await apiClient.delete(`/users/${id}`);
-    toast.success("User deleted");
-    fetchUsers();
+  const confirmDeleteUser = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiClient.delete(`/users/${deleteTarget._id}`);
+      toast.success(`User "${deleteTarget.username}" deleted`);
+      setDeleteTarget(null);
+      fetchUsers();
+    } catch {
+      // handled by interceptor
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const columns = useMemo(
@@ -553,7 +579,7 @@ export function UsersPage() {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleDelete(u._id);
+                    setDeleteTarget(u);
                   }}
                   className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600"
                   title="Delete user"
@@ -902,6 +928,24 @@ export function UsersPage() {
           rolePermissions={roleBasePerms}
         />
       </Drawer>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        onConfirm={confirmDeleteUser}
+        loading={deleting}
+        title="Delete User?"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <strong className="text-[var(--text-primary)]">
+              {deleteTarget?.username}
+            </strong>
+            ? This user will be deactivated and logged out immediately.
+          </>
+        }
+        confirmText="Yes, Delete User"
+      />
 
       {confirmDiscardOpen && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/50 backdrop-blur-[2px] p-4">

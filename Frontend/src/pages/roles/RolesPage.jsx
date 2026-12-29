@@ -9,6 +9,7 @@ import { DataTable } from "../../components/table/DataTable";
 import { Drawer } from "../../components/ui/Drawer";
 import { FormField, FormInput } from "../../components/form/FormKit";
 import { PermissionMatrix } from "../../components/rbac/PermissionMatrix";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 
 const TABLE_PREF_KEY = "roles";
 const PREF_STORAGE_KEY = `himaira_table_pref_${TABLE_PREF_KEY}`;
@@ -34,6 +35,9 @@ export function RolesPage() {
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [columnOrder, setColumnOrder] = useState([]);
   const [columnVisibility, setColumnVisibility] = useState({});
@@ -165,12 +169,19 @@ export function RolesPage() {
     },
   });
 
-  const handleDelete = async (role) => {
-    if (role.isSystem) return toast.error("System role cannot be deleted");
-    if (!window.confirm(`Delete role "${role.label}"?`)) return;
-    await apiClient.delete(`/roles/${role._id}`);
-    toast.success("Role deleted");
-    fetchRoles();
+  const confirmDeleteRole = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiClient.delete(`/roles/${deleteTarget._id}`);
+      toast.success(`Role "${deleteTarget.label}" deleted`);
+      setDeleteTarget(null);
+      fetchRoles();
+    } catch {
+      // handled by interceptor
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const columns = useMemo(
@@ -239,7 +250,10 @@ export function RolesPage() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDelete(row.original);
+                        if (row.original.isSystem) {
+                          return toast.error("System role cannot be deleted");
+                        }
+                        setDeleteTarget(row.original);
                       }}
                       className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600"
                       title="Delete role"
@@ -406,6 +420,25 @@ export function RolesPage() {
           </div>
         </form>
       </Drawer>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        onConfirm={confirmDeleteRole}
+        loading={deleting}
+        title="Delete Role?"
+        description={
+          <>
+            Are you sure you want to delete role{" "}
+            <strong className="text-[var(--text-primary)]">
+              {deleteTarget?.label}
+            </strong>
+            ? Users assigned to this role may lose access to its configured
+            permissions.
+          </>
+        }
+        confirmText="Yes, Delete Role"
+      />
     </div>
   );
 }

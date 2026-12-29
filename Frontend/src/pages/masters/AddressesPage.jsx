@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { toast } from "sonner";
-import { Building2, Plus, Pencil, Trash2 } from "lucide-react";
+import { Building2, Plus, Eye, Pencil, Trash2 } from "lucide-react";
 import { apiClient } from "../../api/apiClient";
 import {
   FormField,
@@ -14,6 +14,7 @@ import {
 } from "../../components/form/FormKit";
 import { DataTable } from "../../components/table/DataTable";
 import { Drawer } from "../../components/ui/Drawer";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 
 const schema = Yup.object({
   name: Yup.string().trim().required("Branch name is required"),
@@ -35,6 +36,9 @@ export function AddressesPage() {
   const [loading, setLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -91,9 +95,25 @@ export function AddressesPage() {
     formik.resetForm();
     setDrawerOpen(true);
   };
+
   const openEdit = (row) => {
     setEditingRow(row);
     setDrawerOpen(true);
+  };
+
+  const confirmDeleteLocation = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiClient.delete(`/locations/${deleteTarget._id}`);
+      toast.success(`Location "${deleteTarget.name}" deleted`);
+      setDeleteTarget(null);
+      load();
+    } catch {
+      // handled by interceptor
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const columns = useMemo(
@@ -149,26 +169,30 @@ export function AddressesPage() {
       {
         id: "actions",
         header: "Actions",
+        meta: { pinned: "right" },
         cell: ({ row }) => (
-          <div
-            className="flex items-center gap-1.5"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => openEdit(row.original)}
+              className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[#1b4332] dark:hover:text-[#52b788]"
+              title="View location"
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
             <button
               type="button"
               onClick={() => openEdit(row.original)}
               className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[#1b4332] dark:text-[#52b788]"
+              title="Edit location"
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
-              onClick={async () => {
-                await apiClient.delete(`/locations/${row.original._id}`);
-                toast.success("Deleted");
-                load();
-              }}
-              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500"
+              onClick={() => setDeleteTarget(row.original)}
+              className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-500"
+              title="Delete location"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -209,7 +233,6 @@ export function AddressesPage() {
         data={rows}
         loading={loading}
         onRefresh={load}
-        onRowClick={openEdit}
         page={1}
         limit={10}
         total={rows.length}
@@ -351,6 +374,24 @@ export function AddressesPage() {
           </FormSection>
         </form>
       </Drawer>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        onConfirm={confirmDeleteLocation}
+        loading={deleting}
+        title="Delete Location?"
+        description={
+          <>
+            Are you sure you want to delete location{" "}
+            <strong className="text-[var(--text-primary)]">
+              {deleteTarget?.name}
+            </strong>
+            ? This action cannot be undone.
+          </>
+        }
+        confirmText="Yes, Delete Location"
+      />
     </div>
   );
 }
