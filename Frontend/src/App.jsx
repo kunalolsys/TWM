@@ -242,10 +242,6 @@ export default function App() {
                     element={<PermissionRoute module="roles" action="read" />}
                   >
                     <Route path="/roles" element={<RolesPage />} />
-                    <Route
-                      path="/system/mediator"
-                      element={<MediatorConsolePage />}
-                    />
                   </Route>
 
                   <Route path="/unauthorized" element={<UnauthorizedPage />} />

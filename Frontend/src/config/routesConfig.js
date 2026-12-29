@@ -198,14 +198,6 @@ export const SIDEBAR_GROUPS = [
         action: "read",
         icon: ShieldCheck,
       },
-      {
-        key: "mediator",
-        label: "Query Mediator",
-        path: "/system/mediator",
-        module: "roles",
-        action: "read",
-        icon: Cpu,
-      },
     ],
   },
 ];

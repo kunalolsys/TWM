@@ -46,7 +46,7 @@ const FEATURES = [
   {
     icon: Building2,
     title: "Multi-Branch RBAC Control",
-    desc: "Location-scoped access with Universal Query Mediator support",
+    desc: "Location-scoped access with role permissions, gate passes & reports",
   },
 ];
 

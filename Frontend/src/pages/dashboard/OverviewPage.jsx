@@ -743,20 +743,6 @@ export function OverviewPage() {
             })
           )}
         </div>
-
-        <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#1b4332] dark:text-[#52b788]" />
-            Universal Query Mediator Linked
-          </span>
-          <button
-            type="button"
-            onClick={() => navigate("/system/mediator")}
-            className="font-semibold text-[#b45309] hover:underline"
-          >
-            Open Mediator Console →
-          </button>
-        </div>
       </div>
     </div>
   );
