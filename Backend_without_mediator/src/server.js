@@ -23,8 +23,32 @@ const app = express();
 const AVATAR_DIR = path.resolve("uploads/avatars");
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(cors({ origin: env.clientUrl, credentials: true }));
-app.use(cookieParser());
+const allowedOrigins = String(env.clientUrl || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Postman / curl (no origin) ya .env mein listed origin
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      // Dev mode: LAN IPs on port 5173 allow karein
+      if (
+        env.nodeEnv !== "production" &&
+        /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.\d+\.\d+\.\d+):5173$/.test(
+          origin,
+        )
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+  }),
+);app.use(cookieParser());
 app.use(express.json({ limit: "5mb" }));
 app.use(rateLimit({ windowMs: 60_000, max: 300 }));
 

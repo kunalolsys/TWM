@@ -56,21 +56,30 @@ export const listManualBills = async (req, res) => {
 
   return sendListResponse(res, rows, total, q.page, q.limit);
 };
-
 export const getManualBill = async (req, res) => {
   const filter = {
     _id: req.params.id,
     ...buildLocationFilter(req.locationScope),
   };
-  const doc = await ManualBill.findOne(filter).lean();
+
+  const doc = await ManualBill.findOne(filter)
+    .populate("locationId", "name")
+    .lean();
+
   if (!doc) {
     return res
       .status(404)
       .json({ ok: false, message: "Manual bill not found" });
   }
-  return res.json({ ok: true, data: doc });
-};
 
+  return res.json({
+    ok: true,
+    data: {
+      ...doc,
+      locationName: doc.locationId?.name || "",
+    },
+  });
+};
 export const createManualBill = async (req, res) => {
   const doc = await createManualBillRecord(
     req.body,

@@ -68,9 +68,11 @@ const REPORT_SEARCH_FIELDS = {
   ],
 };
 
-export async function queryReport(type, reqQuery, locationScope) {
+export async function queryReport(type, reqQuery, locationScope, options = {}) {
   const Model = REPORT_MODELS[type];
   if (!Model) return null;
+
+  const isExportAll = Boolean(options.exportAll || reqQuery.export === "csv");
 
   const filter = {
     ...(type !== "compare-bills" ? buildLocationFilter(locationScope) : {}),
@@ -91,15 +93,30 @@ export async function queryReport(type, reqQuery, locationScope) {
   if (reqQuery.issueByHO === "true") filter.issueByHO = true;
   if (reqQuery.issueByHO === "false") filter.issueByHO = false;
 
-  const page = Math.max(1, Number(reqQuery.page || 1));
-  const limit = Math.min(500, Math.max(1, Number(reqQuery.limit || 25)));
-  const sort = buildSort(reqQuery.sortField || "createdAt", reqQuery.sortDir || "desc");
-  const skip = (page - 1) * limit;
+  const sort = buildSort(
+    reqQuery.sortField || "createdAt",
+    reqQuery.sortDir || "desc",
+  );
 
-  const [rawRows, total] = await Promise.all([
-    Model.find(filter).sort(sort).skip(skip).limit(limit).lean(),
-    Model.countDocuments(filter),
-  ]);
+  let rawRows = [];
+  let total = 0;
+  let page = 1;
+  let limit = 25;
+
+  if (isExportAll) {
+    rawRows = await Model.find(filter).sort(sort).lean();
+    total = rawRows.length;
+    limit = total || 1;
+  } else {
+    page = Math.max(1, Number(reqQuery.page || 1));
+    limit = Math.min(500, Math.max(1, Number(reqQuery.limit || 25)));
+    const skip = (page - 1) * limit;
+
+    [rawRows, total] = await Promise.all([
+      Model.find(filter).sort(sort).skip(skip).limit(limit).lean(),
+      Model.countDocuments(filter),
+    ]);
+  }
 
   const rows =
     type === "order-items"
@@ -116,7 +133,7 @@ export async function queryReport(type, reqQuery, locationScope) {
   return {
     rows,
     meta: {
-      total,
+      total: type === "order-items" && isExportAll ? rows.length : total,
       page,
       limit,
       totalPages: Math.max(1, Math.ceil(total / limit)),

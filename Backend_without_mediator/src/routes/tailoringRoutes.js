@@ -10,6 +10,8 @@ import {
 } from "../schemas/tailoringSchema.js";
 import {
   listTailoring,
+  exportTailoringCsv,
+  importTailoring,
   getTailoring,
   createTailoring,
   updateTailoring,
@@ -18,11 +20,25 @@ import {
 } from "../controllers/tailoringController.js";
 
 const router = Router();
+
 router.get(
   "/",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
   asyncHandler(listTailoring),
 );
+
+// 👇 /:id ke upar rakhein
+router.get(
+  "/export",
+  authorizePermission(PERMISSIONS.TAILORING_MANAGE),
+  asyncHandler(exportTailoringCsv),
+);
+router.post(
+  "/import",
+  authorizePermission(PERMISSIONS.TAILORING_MANAGE),
+  asyncHandler(importTailoring),
+);
+
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
@@ -51,4 +67,5 @@ router.delete(
   authorizePermission(PERMISSIONS.TAILORING_MANAGE),
   asyncHandler(deleteTailoring),
 );
+
 export default router;

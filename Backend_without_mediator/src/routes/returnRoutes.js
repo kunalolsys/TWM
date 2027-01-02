@@ -9,6 +9,8 @@ import {
 } from "../schemas/returnSchema.js";
 import {
   listReturns,
+  exportReturnsCsv,
+  importReturns,
   getReturn,
   scanReturn,
   updateReturn,
@@ -16,8 +18,30 @@ import {
 } from "../controllers/returnController.js";
 
 const router = Router();
-router.get("/", authorizePermission(PERMISSIONS.RETURNS_MANAGE), asyncHandler(listReturns));
-router.get("/:id", authorizePermission(PERMISSIONS.RETURNS_MANAGE), asyncHandler(getReturn));
+
+router.get(
+  "/",
+  authorizePermission(PERMISSIONS.RETURNS_MANAGE),
+  asyncHandler(listReturns),
+);
+
+// 👇 /:id ke upar rakhein
+router.get(
+  "/export",
+  authorizePermission(PERMISSIONS.RETURNS_MANAGE),
+  asyncHandler(exportReturnsCsv),
+);
+router.post(
+  "/import",
+  authorizePermission(PERMISSIONS.RETURNS_MANAGE),
+  asyncHandler(importReturns),
+);
+
+router.get(
+  "/:id",
+  authorizePermission(PERMISSIONS.RETURNS_MANAGE),
+  asyncHandler(getReturn),
+);
 router.post(
   "/scan",
   authorizePermission(PERMISSIONS.RETURNS_MANAGE),
@@ -35,4 +59,5 @@ router.delete(
   authorizePermission(PERMISSIONS.RETURNS_MANAGE),
   asyncHandler(deleteReturn),
 );
+
 export default router;

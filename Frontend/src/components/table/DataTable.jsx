@@ -189,6 +189,7 @@ export function DataTable({
   onRefresh,
   onOpenImportExport,
   onRowClick,
+  renderRowActions,
   search = "",
   onSearchChange,
   searchPlaceholder = "Search records...",
@@ -277,19 +278,32 @@ export function DataTable({
   };
 
   const allColumns = useMemo(() => {
-    if (!onRowClick) return columns;
+    if (!onRowClick && !renderRowActions) return columns;
     const inspectCol = {
       id: INSPECT_COL_ID,
       header: "Actions",
       meta: { pinned: "right" },
-      cell: () => (
-        <div className="text-right text-[var(--text-secondary)]">
-          <Eye className="w-4 h-4 inline hover:text-[#1b4332] dark:hover:text-[#52b788]" />
+      cell: ({ row }) => (
+        <div
+          className="flex items-center justify-end gap-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {renderRowActions?.(row.original)}
+          {onRowClick && (
+            <button
+              type="button"
+              onClick={() => onRowClick(row.original)}
+              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[#1b4332] dark:hover:text-[#52b788] hover:bg-[var(--bg-subtle)] transition cursor-pointer"
+              title="View details"
+            >
+              <Eye className="w-4 h-4" />
+            </button>
+          )}
         </div>
       ),
     };
     return [...columns, inspectCol];
-  }, [columns, onRowClick]);
+  }, [columns, onRowClick, renderRowActions]);
 
   const orderedColumns = useMemo(() => {
     const base =

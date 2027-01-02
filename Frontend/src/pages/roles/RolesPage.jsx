@@ -33,8 +33,14 @@ export function RolesPage() {
   const [roles, setRoles] = useState([]);
   const [catalog, setCatalog] = useState({ modules: [], actions: [] });
   const [loading, setLoading] = useState(true);
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [total, setTotal] = useState(0);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -47,17 +53,26 @@ export function RolesPage() {
     setLoading(true);
     try {
       const [rolesRes, catalogRes] = await Promise.all([
-        apiClient.get("/roles", { skipGlobalLoader: true }),
+        apiClient.get("/roles", {
+          params: { page, limit },
+          skipGlobalLoader: true,
+        }),
         apiClient.get("/roles/modules", { skipGlobalLoader: true }),
       ]);
-      setRoles(Array.isArray(rolesRes?.data) ? rolesRes.data : []);
+      const list = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
+      setRoles(list);
+      setTotal(
+        typeof rolesRes?.meta?.total === "number"
+          ? rolesRes.meta.total
+          : list.length,
+      );
       if (catalogRes?.data) setCatalog(catalogRes.data);
     } catch {
       // handled by interceptor
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, limit]);
 
   const loadPrefs = useCallback(async () => {
     try {
@@ -169,6 +184,29 @@ export function RolesPage() {
     },
   });
 
+  // Edit mode: GET by ID se fresh detail fetch karke form pre-fill karein
+  const openEdit = async (row) => {
+    const id = row?._id || row?.id;
+    setEditing(row);
+    setDrawerOpen(true);
+    if (!id) return;
+
+    setLoadingDetail(true);
+    try {
+      const res = await apiClient.get(`/roles/${id}`, {
+        skipGlobalLoader: true,
+      });
+      const detail = res?.data?.data || res?.data;
+      if (detail) {
+        setEditing(detail);
+      }
+    } catch {
+      toast.error("Failed to load role details");
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
   const confirmDeleteRole = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -186,6 +224,15 @@ export function RolesPage() {
 
   const columns = useMemo(
     () => [
+      {
+        id: "srNo",
+        header: "Sr. No.",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs text-[var(--text-secondary)]">
+            {(page - 1) * limit + row.index + 1}
+          </span>
+        ),
+      },
       {
         accessorKey: "label",
         header: "Role",
@@ -236,8 +283,7 @@ export function RolesPage() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setEditing(row.original);
-                        setDrawerOpen(true);
+                        openEdit(row.original);
                       }}
                       className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
                       title="Edit role"
@@ -267,7 +313,7 @@ export function RolesPage() {
           ]
         : []),
     ],
-    [canUpdate, canDelete],
+    [canUpdate, canDelete, page, limit],
   );
 
   const decoratedColumns = useMemo(
@@ -313,13 +359,20 @@ export function RolesPage() {
         data={roles}
         loading={loading}
         onRefresh={fetchRoles}
+        page={page}
+        limit={limit}
+        total={total}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit);
+          setPage(1);
+        }}
         columnOrder={columnOrder}
         onColumnOrderChange={(o) => savePrefs(o, pinned, columnVisibility)}
         columnVisibility={columnVisibility}
         onColumnVisibilityChange={(v) => savePrefs(columnOrder, pinned, v)}
         pinnedColumns={pinned}
         onTogglePin={togglePin}
-        total={roles.length}
       />
 
       <Drawer
@@ -348,7 +401,7 @@ export function RolesPage() {
             <button
               type="submit"
               form="role-form"
-              disabled={formik.isSubmitting}
+              disabled={formik.isSubmitting || loadingDetail}
               className="btn-pine px-5 py-2 rounded-xl text-xs"
             >
               {formik.isSubmitting
@@ -365,59 +418,72 @@ export function RolesPage() {
           onSubmit={formik.handleSubmit}
           className="space-y-5"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField
-              label="Role Label"
-              required
-              error={formik.touched.label && formik.errors.label}
-            >
-              <FormInput
-                name="label"
-                value={formik.values.label}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                placeholder="Branch Admin"
-              />
-            </FormField>
+          {loadingDetail ? (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse sm:col-span-2" />
+              </div>
+              <div className="h-64 rounded-2xl bg-[var(--bg-subtle)] animate-pulse" />
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                  label="Role Label"
+                  required
+                  error={formik.touched.label && formik.errors.label}
+                >
+                  <FormInput
+                    name="label"
+                    value={formik.values.label}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    placeholder="Branch Admin"
+                  />
+                </FormField>
 
-            <FormField
-              label="Role Key (slug)"
-              required
-              error={formik.touched.name && formik.errors.name}
-            >
-              <FormInput
-                name="name"
-                disabled={!!editing?.isSystem}
-                value={formik.values.name}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                placeholder="branch_admin"
-              />
-            </FormField>
+                <FormField
+                  label="Role Key (slug)"
+                  required
+                  error={formik.touched.name && formik.errors.name}
+                >
+                  <FormInput
+                    name="name"
+                    disabled={!!editing?.isSystem}
+                    value={formik.values.name}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    placeholder="branch_admin"
+                  />
+                </FormField>
 
-            <FormField label="Description" className="sm:col-span-2">
-              <FormInput
-                name="description"
-                value={formik.values.description}
-                onChange={formik.handleChange}
-                placeholder="Optional description of this role's responsibilities"
-              />
-            </FormField>
-          </div>
+                <FormField label="Description" className="sm:col-span-2">
+                  <FormInput
+                    name="description"
+                    value={formik.values.description}
+                    onChange={formik.handleChange}
+                    placeholder="Optional description of this role's responsibilities"
+                  />
+                </FormField>
+              </div>
 
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
-              Permission Matrix
-            </h3>
-            <PermissionMatrix
-              mode="role"
-              modules={catalog.modules}
-              actions={catalog.actions}
-              value={formik.values.permissions}
-              onChange={(next) => formik.setFieldValue("permissions", next)}
-              disabled={editing?.name === "superadmin"}
-            />
-          </div>
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  Permission Matrix
+                </h3>
+                <PermissionMatrix
+                  mode="role"
+                  modules={catalog.modules}
+                  actions={catalog.actions}
+                  value={formik.values.permissions}
+                  onChange={(next) => formik.setFieldValue("permissions", next)}
+                  disabled={editing?.name === "superadmin"}
+                />
+              </div>
+            </>
+          )}
         </form>
       </Drawer>
 

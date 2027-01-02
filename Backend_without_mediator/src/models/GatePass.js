@@ -3,7 +3,7 @@ const { ObjectId } = mongoose.Schema.Types;
 const gatePassSchema = new mongoose.Schema(
   {
     gatePassNo: { type: String, required: true, unique: true },
-    locationId: { type: ObjectId, ref: "Location", required: true },
+    locationId: { type: ObjectId, ref: "Location", required: false },
     sendTo: String,
     deliveryDate: Date,
     status: { type: String, default: "Dispatched" },

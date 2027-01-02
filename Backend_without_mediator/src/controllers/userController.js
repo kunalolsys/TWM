@@ -5,7 +5,11 @@ import { Role } from "../models/Role.js";
 import { sendFileResponse, deleteFileIfExists } from "../utils/fileDownload.js";
 import { invalidatePermissionCache } from "../utils/permissionResolver.js";
 import { parseListQuery, sendListResponse } from "../utils/listQuery.js";
-import { buildSearchFilter, buildSort, isValidObjectId } from "../utils/mongoHelper.js";
+import {
+  buildSearchFilter,
+  buildSort,
+  isValidObjectId,
+} from "../utils/mongoHelper.js";
 
 const AVATAR_DIR = path.resolve("uploads/avatars");
 const SEARCH_FIELDS = ["username", "email", "employeeCode", "mobile"];
@@ -38,8 +42,12 @@ function normalizeUserPayload(body = {}) {
   }
   if (typeof data.username === "string") data.username = data.username.trim();
 
+  // Security: prevent mass-assignment of internal fields
   delete data.passwordHash;
   delete data.refreshTokenHash;
+  delete data.isDeleted;
+  delete data.deletedAt;
+  delete data.deletedBy;
 
   return data;
 }
@@ -54,6 +62,17 @@ function stripSensitive(user) {
 
 function isDuplicateError(err) {
   return err?.code === 11000;
+}
+
+function isRequesterSuperAdmin(req) {
+  const roleName =
+    typeof req.user?.role === "object"
+      ? req.user.role?.name || ""
+      : String(req.user?.roleName || req.user?.role || "");
+  const username = String(req.user?.username || "");
+  return (
+    /^super[\s_-]*admin$/i.test(roleName) || /^superadmin$/i.test(username)
+  );
 }
 
 export const getUserAvatar = (req, res) => {
@@ -73,6 +92,8 @@ export const listUsers = async (req, res) => {
     searchFields: SEARCH_FIELDS,
   });
 
+  const requesterIsSuperAdmin = isRequesterSuperAdmin(req);
+
   const superAdminRoles = await Role.find({
     name: { $regex: /^super[\s_-]*admin$/i },
   })
@@ -82,14 +103,26 @@ export const listUsers = async (req, res) => {
 
   const filter = {
     isDeleted: { $ne: true },
-    username: { $not: /^superadmin$/i },
     ...buildSearchFilter(q.search, SEARCH_FIELDS),
   };
 
-  if (req.query.status) filter.status = String(req.query.status).trim();
-  if (req.query.role && isValidObjectId(String(req.query.role).trim())) {
-    filter.role = String(req.query.role).trim();
-  } else if (superAdminRoleIds.length > 0) {
+  // Super Admin ko sab dikhega; baaki users se superadmin hide rahega
+  if (!requesterIsSuperAdmin) {
+    filter.username = { $not: /^superadmin$/i };
+  }
+
+  if (req.query.status) {
+    filter.status = String(req.query.status).trim();
+  }
+
+  const requestedRole = String(req.query.role || "").trim();
+  if (requestedRole && isValidObjectId(requestedRole)) {
+    const isSuperRole = superAdminRoleIds.some(
+      (id) => String(id) === requestedRole,
+    );
+    filter.role =
+      !requesterIsSuperAdmin && isSuperRole ? { $in: [] } : requestedRole;
+  } else if (!requesterIsSuperAdmin && superAdminRoleIds.length > 0) {
     filter.role = { $nin: superAdminRoleIds };
   }
 
@@ -100,6 +133,7 @@ export const listUsers = async (req, res) => {
     User.find(filter)
       .select("-passwordHash -refreshTokenHash")
       .populate("role", "name label")
+      .populate("locations", "name code")
       .sort(sort)
       .skip(skip)
       .limit(q.limit)
@@ -109,7 +143,19 @@ export const listUsers = async (req, res) => {
 
   const data = users.map((u) => {
     const safe = stripSensitive(u);
-    const roleDoc = safe.role && typeof safe.role === "object" ? safe.role : null;
+    const roleDoc =
+      safe.role && typeof safe.role === "object" ? safe.role : null;
+
+    const locations = Array.isArray(safe.locations)
+      ? safe.locations
+          .filter((loc) => loc && typeof loc === "object")
+          .map((loc) => ({
+            _id: loc._id,
+            name: loc.name || "",
+            code: loc.code || "",
+          }))
+      : [];
+
     return {
       ...safe,
       role: roleDoc
@@ -120,6 +166,8 @@ export const listUsers = async (req, res) => {
           }
         : { _id: safe.role || "", name: "", label: "" },
       roleName: roleDoc?.label || roleDoc?.name || "",
+      locations,
+      locationNames: locations.map((l) => l.name).filter(Boolean),
     };
   });
 
@@ -161,6 +209,7 @@ export const getUser = async (req, res) => {
   })
     .select("-passwordHash -refreshTokenHash")
     .populate("role", "name label permissions isSystem")
+    .populate("locations", "name code")
     .lean();
 
   if (!user) {
@@ -209,14 +258,25 @@ export const createUser = async (req, res) => {
 
 export const updateUser = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      if (req.savedAvatarUrl)
+        deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
+      return res.status(404).json({ ok: false, message: "User not found" });
+    }
+
     const { password, ...rest } = normalizeUserPayload(req.body);
     if (password && String(password).trim() !== "") {
       rest.passwordHash = await bcrypt.hash(password, 10);
     }
 
-    const existing = await User.findById(req.params.id).lean();
+    const existing = await User.findOne({
+      _id: req.params.id,
+      isDeleted: { $ne: true },
+    }).lean();
+
     if (!existing) {
-      if (req.savedAvatarUrl) deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
+      if (req.savedAvatarUrl)
+        deleteFileIfExists(AVATAR_DIR, req.savedAvatarUrl);
       return res.status(404).json({ ok: false, message: "User not found" });
     }
 
@@ -228,6 +288,8 @@ export const updateUser = async (req, res) => {
       { new: true, runValidators: true },
     )
       .select("-passwordHash -refreshTokenHash")
+      .populate("role", "name label")
+      .populate("locations", "name code")
       .lean();
 
     invalidatePermissionCache(req.params.id);
@@ -253,6 +315,10 @@ export const updateUser = async (req, res) => {
 };
 
 export const deleteUser = async (req, res) => {
+  if (!isValidObjectId(req.params.id)) {
+    return res.status(404).json({ ok: false, message: "User not found" });
+  }
+
   const existing = await User.findById(req.params.id);
   if (!existing || existing.isDeleted) {
     return res.status(404).json({ ok: false, message: "User not found" });

@@ -3,7 +3,7 @@ const { ObjectId } = mongoose.Schema.Types;
 const manualBillSchema = new mongoose.Schema(
   {
     orderId: { type: String, required: true, unique: true },
-    locationId: { type: ObjectId, ref: "Location", required: true },
+    locationId: { type: ObjectId, ref: "Location", required: false },
     customer: { name: String, phone: String, email: String },
     items: [
       {

@@ -9,6 +9,8 @@ import {
 } from "../schemas/gatePassSchema.js";
 import {
   listGatePasses,
+  exportGatePassesCsv,
+  importGatePasses,
   getGatePass,
   createGatePass,
   updateGatePass,
@@ -17,16 +19,30 @@ import {
 } from "../controllers/gatePassController.js";
 
 const router = Router();
+
 router.get(
   "/",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
   asyncHandler(listGatePasses),
+);
+
+// 👇 /:id ke upar rakhein
+router.get(
+  "/export",
+  authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
+  asyncHandler(exportGatePassesCsv),
+);
+router.post(
+  "/import",
+  authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
+  asyncHandler(importGatePasses),
 );
 router.get(
   "/items",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
   asyncHandler(listGatePassItems),
 );
+
 router.get(
   "/:id",
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
@@ -49,4 +65,5 @@ router.delete(
   authorizePermission(PERMISSIONS.GATEPASS_MANAGE),
   asyncHandler(deleteGatePass),
 );
+
 export default router;

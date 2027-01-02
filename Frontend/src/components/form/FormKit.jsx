@@ -284,27 +284,51 @@ const MONTHS = [
   "Dec",
 ];
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
 export function FormDatePicker({
   value = "",
   onChange,
   name,
   placeholder = "Select date",
   className = "",
+  min = "",
+  max = "",
+  disabled = false,
+  align = "left", // "left" | "right"
 }) {
   const [open, setOpen] = useState(false);
+  const [viewMode, setViewMode] = useState("days"); // "days" | "months" | "years"
   const wrapRef = useRef(null);
-  const initialDate = value ? new Date(value) : new Date();
-  const safeInit = Number.isNaN(initialDate.getTime())
-    ? new Date()
-    : initialDate;
+
+  const parseDate = (str) => {
+    if (!str) return null;
+    const d = new Date(`${str}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(
+    today.getMonth() + 1,
+  ).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+  const safeInit = parseDate(value) || today;
   const [viewYear, setViewYear] = useState(safeInit.getFullYear());
   const [viewMonth, setViewMonth] = useState(safeInit.getMonth());
 
+  // Sync view when value changes or dropdown opens
+  useEffect(() => {
+    if (open) {
+      const target = parseDate(value) || parseDate(min) || today;
+      setViewYear(target.getFullYear());
+      setViewMonth(target.getMonth());
+      setViewMode("days");
+    }
+  }, [open, value, min]);
+
   useEffect(() => {
     const onDoc = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target))
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
         setOpen(false);
+      }
     };
     const onEsc = (e) => {
       if (e.key === "Escape") setOpen(false);
@@ -320,30 +344,54 @@ export function FormDatePicker({
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
 
-  const selectDay = (day) => {
-    const mm = String(viewMonth + 1).padStart(2, "0");
-    const dd = String(day).padStart(2, "0");
-    onChange?.({ target: { name, value: `${viewYear}-${mm}-${dd}` } });
+  // 12-year block for Year picker
+  const yearStart = Math.floor(viewYear / 12) * 12;
+  const years = Array.from({ length: 12 }, (_, i) => yearStart + i);
+
+  const isDateDisabled = (iso) =>
+    Boolean((min && iso < min) || (max && iso > max));
+
+  const selectIso = (iso) => {
+    if (isDateDisabled(iso)) return;
+    onChange?.({ target: { name, value: iso } });
     setOpen(false);
   };
 
-  const prevMonth = () => {
-    if (viewMonth === 0) {
+  const selectDay = (day) => {
+    const mm = String(viewMonth + 1).padStart(2, "0");
+    const dd = String(day).padStart(2, "0");
+    selectIso(`${viewYear}-${mm}-${dd}`);
+  };
+
+  const handlePrev = () => {
+    if (viewMode === "years") {
+      setViewYear((y) => y - 12);
+    } else if (viewMode === "months") {
+      setViewYear((y) => y - 1);
+    } else if (viewMonth === 0) {
       setViewMonth(11);
       setViewYear((y) => y - 1);
-    } else setViewMonth((m) => m - 1);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
   };
-  const nextMonth = () => {
-    if (viewMonth === 11) {
+
+  const handleNext = () => {
+    if (viewMode === "years") {
+      setViewYear((y) => y + 12);
+    } else if (viewMode === "months") {
+      setViewYear((y) => y + 1);
+    } else if (viewMonth === 11) {
       setViewMonth(0);
       setViewYear((y) => y + 1);
-    } else setViewMonth((m) => m + 1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
   };
 
   const formattedLabel = useMemo(() => {
-    if (!value) return "";
-    const dt = new Date(value);
-    if (Number.isNaN(dt.getTime())) return value;
+    const dt = parseDate(value);
+    if (!dt) return value || "";
     return dt.toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
@@ -351,25 +399,43 @@ export function FormDatePicker({
     });
   }, [value]);
 
+  const isTodayDisabled = isDateDisabled(todayIso);
+
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        className={`${inputBaseCls} flex items-center justify-between gap-2 text-left cursor-pointer`}
+        disabled={disabled}
+        onClick={() => {
+          if (!disabled) setOpen((o) => !o);
+        }}
+        className={`${inputBaseCls} flex items-center justify-between gap-2 text-left ${
+          disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+        }`}
       >
         <span
-          className={`flex items-center gap-2 truncate ${formattedLabel ? "text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)]/60"}`}
+          className={`flex items-center gap-2 truncate ${
+            formattedLabel
+              ? "text-[var(--text-primary)] font-medium"
+              : "text-[var(--text-secondary)]/60"
+          }`}
         >
           <Calendar className="w-4 h-4 text-[#1b4332] dark:text-[#52b788] shrink-0" />
           <span>{formattedLabel || placeholder}</span>
         </span>
-        {value && (
+        {value && !disabled && (
           <span
             role="button"
+            tabIndex={0}
             onClick={(e) => {
               e.stopPropagation();
               onChange?.({ target: { name, value: "" } });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.stopPropagation();
+                onChange?.({ target: { name, value: "" } });
+              }
             }}
             className="p-0.5 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
           >
@@ -379,61 +445,196 @@ export function FormDatePicker({
       </button>
 
       <AnimatePresence>
-        {open && (
+        {open && !disabled && (
           <motion.div
             initial={{ opacity: 0, y: 6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute z-40 mt-1.5 w-64 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-xl"
+            className={`absolute z-40 mt-1.5 w-72 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-xl ${
+              align === "right" ? "right-0" : "left-0"
+            }`}
           >
-            <div className="flex items-center justify-between mb-2">
+            {/* Header with clickable Month & Year */}
+            <div className="flex items-center justify-between gap-1 mb-2.5">
               <button
                 type="button"
-                onClick={prevMonth}
-                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
+                onClick={handlePrev}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                title="Previous"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-bold">
-                {MONTHS[viewMonth]} {viewYear}
-              </span>
+
+              <div className="flex items-center gap-1">
+                {viewMode === "days" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("months")}
+                      className="px-2 py-1 rounded-lg text-xs font-bold hover:bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                    >
+                      {MONTHS[viewMonth]}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("years")}
+                      className="px-2 py-1 rounded-lg text-xs font-bold hover:bg-[var(--bg-subtle)] text-[#1b4332] dark:text-[#52b788]"
+                    >
+                      {viewYear}
+                    </button>
+                  </>
+                )}
+                {viewMode === "months" && (
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("years")}
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold hover:bg-[var(--bg-subtle)] text-[#1b4332] dark:text-[#52b788]"
+                  >
+                    {viewYear}
+                  </button>
+                )}
+                {viewMode === "years" && (
+                  <span className="px-2 py-1 text-xs font-bold text-[var(--text-primary)]">
+                    {years[0]} – {years[years.length - 1]}
+                  </span>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={nextMonth}
-                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)]"
+                onClick={handleNext}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                title="Next"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
-              {WEEKDAYS.map((w) => (
-                <span key={w}>{w}</span>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
-              {Array.from({ length: firstDay }).map((_, i) => (
-                <span key={`e-${i}`} />
-              ))}
-              {Array.from({ length: daysInMonth }).map((_, idx) => {
-                const day = idx + 1;
-                const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                const active = value === iso;
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => selectDay(day)}
-                    className={`h-7 w-7 mx-auto rounded-lg transition ${
-                      active
-                        ? "bg-[#1b4332] text-white font-bold"
-                        : "hover:bg-[var(--bg-subtle)] text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {day}
-                  </button>
-                );
-              })}
+
+            {/* DAYS VIEW */}
+            {viewMode === "days" && (
+              <>
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
+                  {WEEKDAYS.map((w) => (
+                    <span key={w}>{w}</span>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
+                  {Array.from({ length: firstDay }).map((_, i) => (
+                    <span key={`e-${i}`} />
+                  ))}
+                  {Array.from({ length: daysInMonth }).map((_, idx) => {
+                    const day = idx + 1;
+                    const iso = `${viewYear}-${String(viewMonth + 1).padStart(
+                      2,
+                      "0",
+                    )}-${String(day).padStart(2, "0")}`;
+                    const active = value === iso;
+                    const isToday = todayIso === iso;
+                    const isDisabled = isDateDisabled(iso);
+
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => selectDay(day)}
+                        className={`h-8 w-8 mx-auto rounded-lg transition ${
+                          active
+                            ? "bg-[#1b4332] text-white font-bold shadow-sm"
+                            : isDisabled
+                              ? "opacity-30 cursor-not-allowed text-[var(--text-secondary)]"
+                              : isToday
+                                ? "border border-[#1b4332]/50 text-[#1b4332] dark:text-[#52b788] font-semibold hover:bg-[var(--bg-subtle)]"
+                                : "hover:bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {/* MONTHS VIEW */}
+            {viewMode === "months" && (
+              <div className="grid grid-cols-3 gap-1.5 py-1">
+                {MONTHS.map((m, idx) => {
+                  const active = idx === viewMonth;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setViewMonth(idx);
+                        setViewMode("days");
+                      }}
+                      className={`py-2 rounded-xl text-xs font-semibold transition ${
+                        active
+                          ? "bg-[#1b4332] text-white"
+                          : "hover:bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {m.slice(0, 3)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* YEARS VIEW */}
+            {viewMode === "years" && (
+              <div className="grid grid-cols-3 gap-1.5 py-1 tabular-nums">
+                {years.map((yr) => {
+                  const active = yr === viewYear;
+                  return (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => {
+                        setViewYear(yr);
+                        setViewMode("months");
+                      }}
+                      className={`py-2 rounded-xl text-xs font-semibold transition ${
+                        active
+                          ? "bg-[#1b4332] text-white"
+                          : "hover:bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Footer: Quick Today & Clear */}
+            <div className="flex items-center justify-between mt-3 pt-2 border-t border-[var(--border-hairline)] text-xs">
+              <button
+                type="button"
+                disabled={isTodayDisabled}
+                onClick={() => selectIso(todayIso)}
+                className={`font-semibold transition ${
+                  isTodayDisabled
+                    ? "opacity-40 cursor-not-allowed text-[var(--text-secondary)]"
+                    : "text-[#1b4332] dark:text-[#52b788] hover:underline"
+                }`}
+              >
+                Today
+              </button>
+              {value && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange?.({ target: { name, value: "" } });
+                    setOpen(false);
+                  }}
+                  className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </motion.div>
         )}

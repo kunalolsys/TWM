@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { toast } from "sonner";
@@ -73,6 +74,76 @@ const getUserSchema = (isEdit) =>
           .matches(/[^A-Za-z0-9]/, "Add a special character"),
   });
 
+function LocationsCell({ value }) {
+  const triggerRef = useRef(null);
+  const [pos, setPos] = useState(null);
+
+  if (!Array.isArray(value) || value.length === 0) return "—";
+
+  const names = value
+    .map((l) => (l && typeof l === "object" ? l.name : l))
+    .filter(Boolean);
+
+  if (names.length === 0) return "—";
+
+  const handleEnter = () => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    setPos({
+      top: rect.bottom + 6,
+      left: rect.left,
+    });
+  };
+
+  const handleLeave = () => setPos(null);
+
+  return (
+    <div
+      ref={triggerRef}
+      onMouseEnter={handleEnter}
+      onMouseLeave={handleLeave}
+      className="inline-flex items-center gap-1.5 cursor-default max-w-[200px]"
+    >
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] truncate max-w-[130px]">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#1b4332] dark:bg-[#52b788] shrink-0" />
+        <span className="truncate">{names[0]}</span>
+      </span>
+
+      {names.length > 1 && (
+        <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#1b4332]/10 text-[#1b4332] dark:bg-[#52b788]/20 dark:text-[#74c69d] shrink-0">
+          +{names.length - 1}
+        </span>
+      )}
+
+      {/* Portal Hover Popover (table overflow se kabhi clip nahi hoga) */}
+      {pos &&
+        names.length > 1 &&
+        createPortal(
+          <div
+            style={{ top: pos.top, left: pos.left }}
+            className="fixed z-[9999] w-56 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl p-2.5 pointer-events-none"
+          >
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] px-1.5 pb-1.5 mb-1 border-b border-[var(--border-hairline)]">
+              All Locations ({names.length})
+            </div>
+            <ul className="space-y-0.5 max-h-52 overflow-y-auto">
+              {names.map((name, idx) => (
+                <li
+                  key={`${name}-${idx}`}
+                  className="text-xs px-1.5 py-1 rounded-md flex items-center gap-2 text-[var(--text-primary)]"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#1b4332] dark:bg-[#52b788] shrink-0" />
+                  <span className="truncate">{name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
 function FormSection({ icon: Icon, title, subtitle, children }) {
   return (
     <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/25 p-4 sm:p-5 space-y-4">
@@ -108,9 +179,14 @@ export function UsersPage() {
   const [catalog, setCatalog] = useState({ modules: [], actions: [] });
   const [loading, setLoading] = useState(true);
 
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [total, setTotal] = useState(0);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState("");
 
@@ -131,14 +207,19 @@ export function UsersPage() {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await apiClient.get("/users", { skipGlobalLoader: true });
-      setUsers(Array.isArray(r?.data) ? r.data : []);
+      const r = await apiClient.get("/users", {
+        params: { page, limit },
+        skipGlobalLoader: true,
+      });
+      const list = Array.isArray(r?.data) ? r.data : [];
+      setUsers(list);
+      setTotal(typeof r?.meta?.total === "number" ? r.meta.total : list.length);
     } catch {
       // handled by interceptor
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, limit]);
 
   const fetchMeta = useCallback(async () => {
     try {
@@ -411,11 +492,32 @@ export function UsersPage() {
     setDrawerOpen(true);
   };
 
-  const openEdit = (row) => {
+  // Edit mode: GET by ID se fresh detail fetch karke form pre-fill karein
+  const openEdit = async (row) => {
+    const id = row?._id || row?.id;
     setEditing(row);
     setAvatarFile(null);
     setAvatarPreview(row.avatarUrl ? resolveAssetUrl(row.avatarUrl) : "");
     setDrawerOpen(true);
+    if (!id) return;
+
+    setLoadingDetail(true);
+    try {
+      const res = await apiClient.get(`/users/${id}`, {
+        skipGlobalLoader: true,
+      });
+      const detail = res?.data?.data || res?.data;
+      if (detail) {
+        setEditing(detail);
+        setAvatarPreview(
+          detail.avatarUrl ? resolveAssetUrl(detail.avatarUrl) : "",
+        );
+      }
+    } catch {
+      toast.error("Failed to load user details");
+    } finally {
+      setLoadingDetail(false);
+    }
   };
 
   const handleAvatarPick = (e) => {
@@ -446,6 +548,15 @@ export function UsersPage() {
 
   const columns = useMemo(
     () => [
+      {
+        id: "srNo",
+        header: "Sr. No.",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs text-[var(--text-secondary)]">
+            {(page - 1) * limit + row.index + 1}
+          </span>
+        ),
+      },
       {
         accessorKey: "username",
         header: "User",
@@ -485,7 +596,9 @@ export function UsersPage() {
         header: "Role",
         cell: ({ getValue }) => {
           const r = getValue();
-          return typeof r === "object" ? r?.label || r?.name || "—" : r || "—";
+          return r && typeof r === "object"
+            ? r.label || r.name || "—"
+            : r || "—";
         },
       },
       { accessorKey: "mobile", header: "Mobile" },
@@ -493,13 +606,7 @@ export function UsersPage() {
       {
         accessorKey: "locations",
         header: "Locations",
-        cell: ({ getValue }) => {
-          const locs = getValue();
-          if (!Array.isArray(locs) || locs.length === 0) return "—";
-          return locs
-            .map((l) => (typeof l === "object" ? l.name : l))
-            .join(", ");
-        },
+        cell: ({ getValue }) => <LocationsCell value={getValue()} />,
       },
       {
         accessorKey: "lastLoginAt",
@@ -592,7 +699,7 @@ export function UsersPage() {
         },
       },
     ],
-    [canUpdate, canDelete],
+    [canUpdate, canDelete, page, limit],
   );
 
   const decoratedColumns = useMemo(
@@ -634,13 +741,20 @@ export function UsersPage() {
         data={users}
         loading={loading}
         onRefresh={fetchUsers}
+        page={page}
+        limit={limit}
+        total={total}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit);
+          setPage(1);
+        }}
         columnOrder={columnOrder}
         onColumnOrderChange={(o) => savePrefs(o, pinned, columnVisibility)}
         columnVisibility={columnVisibility}
         onColumnVisibilityChange={(v) => savePrefs(columnOrder, pinned, v)}
         pinnedColumns={pinned}
         onTogglePin={togglePin}
-        total={users.length}
       />
 
       <Drawer
@@ -663,7 +777,7 @@ export function UsersPage() {
             <button
               type="submit"
               form="user-form"
-              disabled={formik.isSubmitting}
+              disabled={formik.isSubmitting || loadingDetail}
               className="btn-pine px-5 py-2 rounded-xl text-xs"
             >
               {formik.isSubmitting
@@ -697,193 +811,217 @@ export function UsersPage() {
             tabIndex={-1}
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-[var(--bg-subtle)]/40 border border-[var(--border-hairline)]">
-            <div className="flex items-center gap-4">
-              {avatarPreview ? (
-                <img
-                  src={resolveAssetUrl(avatarPreview)}
-                  alt="Avatar preview"
-                  className="w-16 h-16 rounded-full object-cover border-2 border-[#1b4332]/20"
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] grid place-items-center text-[var(--text-secondary)]">
-                  <UserIcon className="w-7 h-7" />
-                </div>
-              )}
-              <div className="space-y-0.5">
-                <p className="text-xs font-semibold text-[var(--text-primary)]">
-                  Profile Photo
-                </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  Auto-compressed to 512×512 WebP (max 5MB)
-                </p>
+          {loadingDetail ? (
+            <div className="space-y-4 py-2">
+              <div className="h-20 rounded-2xl bg-[var(--bg-subtle)] animate-pulse" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse sm:col-span-2" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
+                <div className="h-10 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
               </div>
             </div>
-            <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1b4332] text-white text-xs font-semibold cursor-pointer hover:opacity-90 transition shrink-0">
-              <Upload className="w-3.5 h-3.5" />
-              <span>{avatarPreview ? "Change Photo" : "Upload Photo"}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleAvatarPick}
-                className="hidden"
-              />
-            </label>
-          </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-[var(--bg-subtle)]/40 border border-[var(--border-hairline)]">
+                <div className="flex items-center gap-4">
+                  {avatarPreview ? (
+                    <img
+                      src={resolveAssetUrl(avatarPreview)}
+                      alt="Avatar preview"
+                      className="w-16 h-16 rounded-full object-cover border-2 border-[#1b4332]/20"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] grid place-items-center text-[var(--text-secondary)]">
+                      <UserIcon className="w-7 h-7" />
+                    </div>
+                  )}
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      Profile Photo
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Auto-compressed to 512×512 WebP (max 5MB)
+                    </p>
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1b4332] text-white text-xs font-semibold cursor-pointer hover:opacity-90 transition shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{avatarPreview ? "Change Photo" : "Upload Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleAvatarPick}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
-          <FormSection
-            icon={BadgeInfo}
-            title="Basic Details"
-            subtitle="Identity and contact information"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                label="Username"
-                required
-                error={formik.touched.username && formik.errors.username}
+              <FormSection
+                icon={BadgeInfo}
+                title="Basic Details"
+                subtitle="Identity and contact information"
               >
-                <FormInput
-                  name="username"
-                  autoComplete="off"
-                  value={formik.values.username}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  placeholder="johndoe"
-                />
-              </FormField>
-              <FormField label="Employee Code">
-                <FormInput
-                  name="employeeCode"
-                  autoComplete="off"
-                  value={formik.values.employeeCode}
-                  onChange={formik.handleChange}
-                  placeholder="EMP-001"
-                />
-              </FormField>
-              <FormField
-                label="Email Address"
-                required
-                error={formik.touched.email && formik.errors.email}
-                className="sm:col-span-2"
-              >
-                <FormInput
-                  name="email"
-                  type="email"
-                  autoComplete="off"
-                  value={formik.values.email}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  placeholder="john@himaira.com"
-                />
-              </FormField>
-              <FormField
-                label="Mobile Number"
-                error={formik.touched.mobile && formik.errors.mobile}
-              >
-                <FormInput
-                  name="mobile"
-                  type="number"
-                  autoComplete="off"
-                  value={formik.values.mobile}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  placeholder="9876543210"
-                />
-              </FormField>
-              <FormField label="Accountant Level">
-                <FormInput
-                  name="accountantLevel"
-                  autoComplete="off"
-                  value={formik.values.accountantLevel}
-                  onChange={formik.handleChange}
-                  placeholder="L1 / Senior"
-                />
-              </FormField>
-            </div>
-          </FormSection>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    label="Username"
+                    required
+                    error={formik.touched.username && formik.errors.username}
+                  >
+                    <FormInput
+                      name="username"
+                      autoComplete="off"
+                      value={formik.values.username}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      placeholder="johndoe"
+                    />
+                  </FormField>
+                  <FormField label="Employee Code">
+                    <FormInput
+                      name="employeeCode"
+                      autoComplete="off"
+                      value={formik.values.employeeCode}
+                      onChange={formik.handleChange}
+                      placeholder="EMP-001"
+                    />
+                  </FormField>
+                  <FormField
+                    label="Email Address"
+                    required
+                    error={formik.touched.email && formik.errors.email}
+                    className="sm:col-span-2"
+                  >
+                    <FormInput
+                      name="email"
+                      type="email"
+                      autoComplete="off"
+                      value={formik.values.email}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      placeholder="john@himaira.com"
+                    />
+                  </FormField>
+                  <FormField
+                    label="Mobile Number"
+                    error={formik.touched.mobile && formik.errors.mobile}
+                  >
+                    <FormInput
+                      name="mobile"
+                      type="number"
+                      autoComplete="off"
+                      value={formik.values.mobile}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      placeholder="9876543210"
+                    />
+                  </FormField>
+                  <FormField label="Accountant Level">
+                    <FormInput
+                      name="accountantLevel"
+                      autoComplete="off"
+                      value={formik.values.accountantLevel}
+                      onChange={formik.handleChange}
+                      placeholder="L1 / Senior"
+                    />
+                  </FormField>
+                </div>
+              </FormSection>
 
-          <FormSection
-            icon={Shield}
-            title="Access & Hierarchy"
-            subtitle="Dynamic Role (from Role collection), reporting manager & branches"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                label="Role"
-                required
-                error={formik.touched.role && formik.errors.role}
+              <FormSection
+                icon={Shield}
+                title="Access & Hierarchy"
+                subtitle="Dynamic Role (from Role collection), reporting manager & branches"
               >
-                <FormSelect
-                  name="role"
-                  value={formik.values.role}
-                  onChange={(e) => formik.setFieldValue("role", e.target.value)}
-                  options={roleOptions}
-                  placeholder="Select role..."
-                />
-              </FormField>
-              <FormField label="Status" required>
-                <FormSelect
-                  name="status"
-                  value={formik.values.status}
-                  onChange={(e) =>
-                    formik.setFieldValue("status", e.target.value)
-                  }
-                  options={[
-                    { value: "Active", label: "Active" },
-                    { value: "Blocked", label: "Blocked" },
-                  ]}
-                />
-              </FormField>
-              <FormField
-                label="Reporting Head (Head User)"
-                className="sm:col-span-2"
-              >
-                <FormSelect
-                  name="headUserId"
-                  value={formik.values.headUserId}
-                  onChange={(e) =>
-                    formik.setFieldValue("headUserId", e.target.value)
-                  }
-                  options={headUserOptions}
-                />
-              </FormField>
-              <FormField label="Assigned Locations" className="sm:col-span-2">
-                <FormMultiSelect
-                  value={formik.values.locations}
-                  onChange={(vals) => formik.setFieldValue("locations", vals)}
-                  options={locationOptions}
-                  placeholder="Select branches..."
-                />
-              </FormField>
-            </div>
-          </FormSection>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    label="Role"
+                    required
+                    error={formik.touched.role && formik.errors.role}
+                  >
+                    <FormSelect
+                      name="role"
+                      value={formik.values.role}
+                      onChange={(e) =>
+                        formik.setFieldValue("role", e.target.value)
+                      }
+                      options={roleOptions}
+                      placeholder="Select role..."
+                    />
+                  </FormField>
+                  <FormField label="Status" required>
+                    <FormSelect
+                      name="status"
+                      value={formik.values.status}
+                      onChange={(e) =>
+                        formik.setFieldValue("status", e.target.value)
+                      }
+                      options={[
+                        { value: "Active", label: "Active" },
+                        { value: "Blocked", label: "Blocked" },
+                      ]}
+                    />
+                  </FormField>
+                  <FormField
+                    label="Reporting Head (Head User)"
+                    className="sm:col-span-2"
+                  >
+                    <FormSelect
+                      name="headUserId"
+                      value={formik.values.headUserId}
+                      onChange={(e) =>
+                        formik.setFieldValue("headUserId", e.target.value)
+                      }
+                      options={headUserOptions}
+                    />
+                  </FormField>
+                  <FormField
+                    label="Assigned Locations"
+                    className="sm:col-span-2"
+                  >
+                    <FormMultiSelect
+                      value={formik.values.locations}
+                      onChange={(vals) =>
+                        formik.setFieldValue("locations", vals)
+                      }
+                      options={locationOptions}
+                      placeholder="Select branches..."
+                    />
+                  </FormField>
+                </div>
+              </FormSection>
 
-          <FormSection
-            icon={KeyRound}
-            title="Security"
-            subtitle={
-              editing
-                ? "Leave blank to keep the existing password"
-                : "Set a strong password for this user"
-            }
-          >
-            <FormField
-              label={editing ? "New Password (optional)" : "Password"}
-              required={!editing}
-              error={formik.touched.password && formik.errors.password}
-            >
-              <FormInput
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                value={formik.values.password}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                placeholder="Enter strong password"
-              />
-              <PasswordStrengthMeter password={formik.values.password} />
-            </FormField>
-          </FormSection>
+              <FormSection
+                icon={KeyRound}
+                title="Security"
+                subtitle={
+                  editing
+                    ? "Leave blank to keep the existing password"
+                    : "Set a strong password for this user"
+                }
+              >
+                <FormField
+                  label={editing ? "New Password (optional)" : "Password"}
+                  required={!editing}
+                  error={formik.touched.password && formik.errors.password}
+                >
+                  <FormInput
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={formik.values.password}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    placeholder="Enter strong password"
+                  />
+                  <PasswordStrengthMeter password={formik.values.password} />
+                </FormField>
+              </FormSection>
+            </>
+          )}
         </form>
       </Drawer>
 

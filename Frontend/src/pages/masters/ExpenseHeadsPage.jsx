@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { toast } from "sonner";
@@ -13,6 +13,9 @@ import { DataTable } from "../../components/table/DataTable";
 import { Drawer } from "../../components/ui/Drawer";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 
+const TABLE_PREF_KEY = "expense-heads";
+const PREF_STORAGE_KEY = `himaira_table_pref_${TABLE_PREF_KEY}`;
+
 const schema = Yup.object({
   name: Yup.string().trim().required("Expense head name is required"),
   code: Yup.string().trim(),
@@ -23,22 +26,117 @@ export function ExpenseHeadsPage() {
   const [loading, setLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [total, setTotal] = useState(0);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = () => {
+  const [columnOrder, setColumnOrder] = useState([]);
+  const [columnVisibility, setColumnVisibility] = useState({});
+  const [pinned, setPinned] = useState({ actions: "right" });
+
+  const load = useCallback(() => {
     setLoading(true);
     apiClient
-      .get("/expense-heads", { silentError: true })
-      .then((r) => setRows(Array.isArray(r?.data) ? r.data : []))
-      .catch(() => setRows([]))
+      .get("/expense-heads", {
+        params: { page, limit },
+        silentError: true,
+      })
+      .then((r) => {
+        const list = Array.isArray(r?.data) ? r.data : [];
+        setRows(list);
+        setTotal(
+          typeof r?.meta?.total === "number" ? r.meta.total : list.length,
+        );
+      })
+      .catch(() => {
+        setRows([]);
+        setTotal(0);
+      })
       .finally(() => setLoading(false));
-  };
+  }, [page, limit]);
+
+  const loadPrefs = useCallback(async () => {
+    try {
+      const localRaw = localStorage.getItem(PREF_STORAGE_KEY);
+      if (localRaw) {
+        const local = JSON.parse(localRaw);
+        if (Array.isArray(local.columnOrder)) setColumnOrder(local.columnOrder);
+        if (local.columnVisibility) setColumnVisibility(local.columnVisibility);
+        if (local.pinnedColumns) setPinned(local.pinnedColumns);
+      }
+    } catch {}
+    try {
+      const pref = await apiClient.get(`/table-prefs/${TABLE_PREF_KEY}`, {
+        skipGlobalLoader: true,
+        silentError: true,
+      });
+      const d = pref?.data || {};
+      if (Array.isArray(d.columnOrder) && d.columnOrder.length)
+        setColumnOrder(d.columnOrder);
+      if (Array.isArray(d.hiddenColumns)) {
+        const vis = {};
+        d.hiddenColumns.forEach((colId) => {
+          vis[colId] = false;
+        });
+        setColumnVisibility(vis);
+      }
+      if (d.pinnedColumns && typeof d.pinnedColumns === "object")
+        setPinned(d.pinnedColumns);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+    loadPrefs();
+  }, [load, loadPrefs]);
+
+  const savePrefs = useCallback(
+    async (nextOrder, nextPinned, nextVisibility) => {
+      setColumnOrder(nextOrder);
+      setPinned(nextPinned);
+      setColumnVisibility(nextVisibility);
+      try {
+        localStorage.setItem(
+          PREF_STORAGE_KEY,
+          JSON.stringify({
+            columnOrder: nextOrder,
+            pinnedColumns: nextPinned,
+            columnVisibility: nextVisibility,
+          }),
+        );
+      } catch {}
+      const hiddenColumns = Object.entries(nextVisibility || {})
+        .filter(([, visible]) => visible === false)
+        .map(([colId]) => colId);
+      try {
+        await apiClient.put(
+          `/table-prefs/${TABLE_PREF_KEY}`,
+          {
+            columnOrder: nextOrder,
+            pinnedColumns: nextPinned,
+            hiddenColumns,
+          },
+          { skipGlobalLoader: true, silentError: true },
+        );
+      } catch {}
+    },
+    [],
+  );
+
+  const togglePin = useCallback(
+    (colId, side) => {
+      const nextPinned = { ...pinned };
+      if (!side) delete nextPinned[colId];
+      else nextPinned[colId] = side;
+      savePrefs(columnOrder, nextPinned, columnVisibility);
+    },
+    [pinned, columnOrder, columnVisibility, savePrefs],
+  );
 
   const formik = useFormik({
     enableReinitialize: true,
@@ -73,9 +171,31 @@ export function ExpenseHeadsPage() {
     setDrawerOpen(true);
   };
 
-  const openEdit = (row) => {
+  // Edit mode: GET by ID se fresh detail fetch karke form pre-fill karein
+  const openEdit = async (row) => {
+    const id = row?._id || row?.id;
     setEditingRow(row);
     setDrawerOpen(true);
+    if (!id) return;
+
+    setLoadingDetail(true);
+    try {
+      const res = await apiClient.get(`/expense-heads/${id}`, {
+        skipGlobalLoader: true,
+      });
+      const detail = res?.data?.data || res?.data;
+      if (detail) {
+        setEditingRow(detail);
+        formik.setValues({
+          name: detail.name || "",
+          code: detail.code || "",
+        });
+      }
+    } catch {
+      toast.error("Failed to load expense head details");
+    } finally {
+      setLoadingDetail(false);
+    }
   };
 
   const confirmDeleteExpenseHead = async () => {
@@ -95,6 +215,15 @@ export function ExpenseHeadsPage() {
 
   const columns = useMemo(
     () => [
+      {
+        id: "srNo",
+        header: "Sr. No.",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs text-[var(--text-secondary)]">
+            {(page - 1) * limit + row.index + 1}
+          </span>
+        ),
+      },
       {
         accessorKey: "name",
         header: "Expense Head Name",
@@ -145,7 +274,20 @@ export function ExpenseHeadsPage() {
         ),
       },
     ],
-    [],
+    [page, limit],
+  );
+
+  const decoratedColumns = useMemo(
+    () =>
+      columns.map((c) => {
+        const colId = c.accessorKey || c.id;
+        return {
+          ...c,
+          id: colId,
+          meta: { ...c.meta, pinned: pinned[colId] ?? c.meta?.pinned ?? null },
+        };
+      }),
+    [columns, pinned],
   );
 
   return (
@@ -160,7 +302,7 @@ export function ExpenseHeadsPage() {
               Expense Head List
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Accounting ledgers for store petty cash & workshop payouts
+              Accounting ledgers for store petty cash &amp; workshop payouts
             </p>
           </div>
         </div>
@@ -174,13 +316,24 @@ export function ExpenseHeadsPage() {
       </div>
 
       <DataTable
-        columns={columns}
+        columns={decoratedColumns}
         data={rows}
         loading={loading}
         onRefresh={load}
-        page={1}
-        limit={10}
-        total={rows.length}
+        page={page}
+        limit={limit}
+        total={total}
+        onPageChange={setPage}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit);
+          setPage(1);
+        }}
+        columnOrder={columnOrder}
+        onColumnOrderChange={(o) => savePrefs(o, pinned, columnVisibility)}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={(v) => savePrefs(columnOrder, pinned, v)}
+        pinnedColumns={pinned}
+        onTogglePin={togglePin}
       />
 
       <Drawer
@@ -201,7 +354,7 @@ export function ExpenseHeadsPage() {
             <button
               type="submit"
               form="expense-form"
-              disabled={formik.isSubmitting}
+              disabled={formik.isSubmitting || loadingDetail}
               className="btn-pine px-5 py-2 text-xs"
             >
               {formik.isSubmitting
@@ -220,27 +373,36 @@ export function ExpenseHeadsPage() {
           className="space-y-5"
         >
           <FormSection title="Ledger Details">
-            <FormField
-              label="Expense Head Name"
-              required
-              error={formik.touched.name && formik.errors.name}
-            >
-              <FormInput
-                name="name"
-                value={formik.values.name}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                placeholder="Workshop Thread & Trims"
-              />
-            </FormField>
-            <FormField label="Ledger Code">
-              <FormInput
-                name="code"
-                value={formik.values.code}
-                onChange={formik.handleChange}
-                placeholder="EXP-104"
-              />
-            </FormField>
+            {loadingDetail ? (
+              <div className="space-y-3 py-2">
+                <div className="h-9 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
+                <div className="h-9 rounded-xl bg-[var(--bg-subtle)] animate-pulse" />
+              </div>
+            ) : (
+              <>
+                <FormField
+                  label="Expense Head Name"
+                  required
+                  error={formik.touched.name && formik.errors.name}
+                >
+                  <FormInput
+                    name="name"
+                    value={formik.values.name}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    placeholder="Workshop Thread & Trims"
+                  />
+                </FormField>
+                <FormField label="Ledger Code">
+                  <FormInput
+                    name="code"
+                    value={formik.values.code}
+                    onChange={formik.handleChange}
+                    placeholder="EXP-104"
+                  />
+                </FormField>
+              </>
+            )}
           </FormSection>
         </form>
       </Drawer>

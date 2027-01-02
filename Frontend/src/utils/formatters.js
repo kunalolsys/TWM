@@ -115,27 +115,59 @@ export const statusMeta = (status) => {
   );
 };
 
+function flattenObject(obj, prefix = "", out = {}) {
+  Object.entries(obj || {}).forEach(([k, v]) => {
+    if (k === "__v" || k === "_id") return;
+    const key = prefix ? `${prefix}_${k}` : k;
+
+    if (v === null || v === undefined) {
+      out[key] = "";
+    } else if (Array.isArray(v)) {
+      out[key] = v
+        .map((it) => {
+          if (typeof it !== "object" || it === null) return String(it);
+          const parts = [];
+          if (it.barcode) parts.push(`[${it.barcode}]`);
+          if (it.itemName) parts.push(it.itemName);
+          if (it.qty || it.quantity) parts.push(`x${it.qty || it.quantity}`);
+          if (it.tailorName) parts.push(`(${it.tailorName})`);
+          return parts.join(" ");
+        })
+        .filter(Boolean)
+        .join(" | ");
+    } else if (v instanceof Date) {
+      out[key] = v.toLocaleString("en-IN");
+    } else if (typeof v === "object") {
+      flattenObject(v, key, out);
+    } else {
+      out[key] = v;
+    }
+  });
+  return out;
+}
+
 export function downloadRowsAsCsv(filename, rows = []) {
   if (!Array.isArray(rows) || rows.length === 0) return;
+  const flatRows = rows.map((r) => flattenObject(r));
+
   const headers = Array.from(
-    rows.reduce((set, row) => {
-      Object.keys(row || {}).forEach((k) => {
-        if (k !== "__v") set.add(k);
-      });
+    flatRows.reduce((set, row) => {
+      Object.keys(row).forEach((k) => set.add(k));
       return set;
     }, new Set()),
   );
 
   const escapeCell = (val) => {
     if (val === null || val === undefined) return "";
-    const str = typeof val === "object" ? JSON.stringify(val) : String(val);
-    return `"${str.replace(/"/g, '""')}"`;
+    return `"${String(val).replace(/"/g, '""')}"`;
   };
 
-  const csv = [
-    headers.join(","),
-    ...rows.map((r) => headers.map((h) => escapeCell(r?.[h])).join(",")),
-  ].join("\n");
+  const csv =
+    "\uFEFF" +
+    [
+      headers.map(escapeCell).join(","),
+      ...flatRows.map((r) => headers.map((h) => escapeCell(r?.[h])).join(",")),
+    ].join("\r\n");
 
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
